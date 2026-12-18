@@ -229,6 +229,8 @@ const ABSORB_BARRIER_OPEN_FRAMES = 420; // 雑魚を全滅させるとバリア�
 const ABSORB_MINION_HP = 4; // 雑魚 1 体の耐久（撃ち返した弾 1 発 = 1）
 const ABSORB_MINION_MAX = 6; // 1 波の雑魚の最大数（波ごとに 3, 4, 5, 6, 6 ... と増える。形態が変わると 3 に戻る）
 const ABSORB_BARRIER_R = 56; // ボスのバリアの半径（描画用）
+const BULLET_COLOR_SOFT = "#8ff5e0"; // 吸える弾の色（全部この色に統一）
+const BULLET_COLOR_HARD = "#ff4f86"; // 吸えない弾の色（全部この色に統一）
 
 const HISTORY_FRAMES = 60; // how long the player's position is remembered ("fake" homing aims at the oldest)
 

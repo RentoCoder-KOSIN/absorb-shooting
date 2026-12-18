@@ -1371,8 +1371,10 @@ function shoot(type, x, y, angle, speed, opts = {}) {
         );
     const base = { ...BULLET_DEFAULTS, ...preset };
     const v = speed * speedMul;
+    const soft = opts.soft ?? SOFT_BULLET_TYPES.has(type);
     bullets.push({
         ...base,
+        color: soft ? BULLET_COLOR_SOFT : BULLET_COLOR_HARD, // 色は「吸える / 吸えない」の2色に統一（種類ごとの色は使わない）
         ...(base.randomTempo
             ? rollTempo()
             : { extraPace: null, tempoAt: 0, tempoLen: 0 }),
@@ -1383,7 +1385,7 @@ function shoot(type, x, y, angle, speed, opts = {}) {
         vy: Math.sin(angle) * v,
         speed: v, // base speed (already multiplied by speedMul)
         age: 0, // frames since it appeared
-        soft: SOFT_BULLET_TYPES.has(type), // 吸収できる弾か（config.js の SOFT_BULLET_TYPES）
+        soft, // 吸収できる弾か（config.js の SOFT_BULLET_TYPES）
         ...opts, // per-shot overrides (r, color, path, accelX, tempo ...)
     });
 }
