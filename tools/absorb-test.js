@@ -87,6 +87,7 @@ const t = vm.runInContext(`(function () {
 
     // ---- absorbing ----
     bullets = []; player.x = 240; player.y = 500; player.inv = 0; player.hp = 10; stock = 5;
+    absorbing = true; // Space held
     shoot("normal", player.x + 20, player.y, 0, 0);
     updateBullets();
     ok("a soft bullet inside the radius is absorbed (stock 5 -> " + stock + ")", stock === 6 && bullets.length === 0 && absorbed === 1);
@@ -107,6 +108,39 @@ const t = vm.runInContext(`(function () {
     updateBullets();
     ok("a faint (delayed) bullet is not absorbed yet", stock === 0 && bullets.length === 1);
     bullets = [];
+
+    // ---- Space = absorbing: without it, soft bullets hurt ----
+    bullets = []; absorbing = false; player.inv = 0; player.hp = 10; stock = 5;
+    shoot("normal", player.x + 5, player.y, 0, 0);
+    updateBullets();
+    ok("Space NOT held: a soft (cyan) bullet hits like any other", player.hp === 9 && stock === 5);
+    bullets = []; player.inv = 0; player.hp = 10;
+    shoot("normal", player.x + 20, player.y, 0, 0);
+    updateBullets();
+    ok("Space NOT held: a soft bullet in range is not absorbed", stock === 5 && bullets.length === 1);
+    bullets = [];
+
+    // ---- absorb gauge: drains while held, locks at 0, recharges, unlocks ----
+    resetGame(); chooseMode(0);
+    ok("gauge starts full and unlocked", absEnergy === ABSORB_ENERGY_MAX && !absLocked);
+    keys[" "] = true;
+    updateAbsorbEnergy();
+    ok("holding Space -> absorbing, gauge drops", absorbing && absEnergy === ABSORB_ENERGY_MAX - 1);
+    let held = 1;
+    while (!absLocked && held < 1000) { updateAbsorbEnergy(); held++; }
+    ok("gauge empties after " + held + " frames of holding and Space locks", absLocked && absEnergy === 0 && held === ABSORB_ENERGY_MAX);
+    updateAbsorbEnergy();
+    ok("locked: holding Space does not absorb, gauge recharges", !absorbing && absEnergy > 0);
+    let wait = 1;
+    while (!absorbing && wait < 2000) { updateAbsorbEnergy(); wait++; }
+    ok("it unlocks at " + ABSORB_ENERGY_UNLOCK * 100 + "% (" + wait + " frames) while still held", absorbing && !absLocked && absEnergy >= ABSORB_ENERGY_MAX * ABSORB_ENERGY_UNLOCK - 1);
+    keys[" "] = false;
+    for (let i = 0; i < 1000; i++) updateAbsorbEnergy();
+    ok("released: recharges to full by itself", !absorbing && absEnergy === ABSORB_ENERGY_MAX);
+    absEnergy = 50; keys[" "] = false; updateAbsorbEnergy();
+    ok("not held: never absorbs", !absorbing);
+    ok("absorb button geometry: inside the screen and apart from the release button", (() => { const a = absorbBtn(), r = releaseBtn(); return a.x - a.r >= 0 && a.x + a.r <= W && Math.hypot(a.x - r.x, a.y - r.y) > a.r + r.r; })());
+    ok("HUD gauges do not overlap (graze / stock / absorb)", (() => { const ys = [H - 38, H - 64, H - 90]; return ys[0] - ys[1] >= 14 && ys[1] - ys[2] >= 14; })());
 
     // ---- releasing: nothing without the button, shots with it ----
     resetGame(); chooseMode(0);

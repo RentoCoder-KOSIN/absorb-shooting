@@ -228,6 +228,9 @@ const ABSORB_SHOT_TURN = 0.14; // 撃ち返した弾の追尾の曲がりやす�
 const ABSORB_BARRIER_OPEN_FRAMES = 420; // 雑魚を全滅させるとバリアが消えている時間（60 フレーム ≒ 1 秒）
 const ABSORB_MINION_HP = 4; // 雑魚 1 体の耐久（撃ち返した弾 1 発 = 1）
 const ABSORB_MINION_MAX = 6; // 1 波の雑魚の最大数（波ごとに 3, 4, 5, 6, 6 ... と増える。形態が変わると 3 に戻る）
+const ABSORB_ENERGY_MAX = 120; // 吸収ゲージ: Space を押している間 1 フレームごとに 1 減る（120 = 約 2 秒ぶん）
+const ABSORB_ENERGY_RECHARGE = 0.5; // 押していない間に 1 フレームごとに増える量（空から満タンまで約 4 秒）
+const ABSORB_ENERGY_UNLOCK = 0.5; // 0 になって使えなくなったあと、ゲージがこの割合まで戻ると、また Space が使える
 const ABSORB_BARRIER_R = 56; // ボスのバリアの半径（描画用）
 const BULLET_COLOR_SOFT = "#8ff5e0"; // 吸える弾の色（全部この色に統一）
 const BULLET_COLOR_HARD = "#ff4f86"; // 吸えない弾の色（全部この色に統一）

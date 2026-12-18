@@ -76,6 +76,10 @@ let waveNo = 0; // この形態で何波目か
 let absMsg = null; // 画面下のメッセージ: { text, t }
 let absHint = true; // 出撃直後だけ操作説明を出す
 let fireBtnId = -1; // 放出ボタンを押している指（pointerId）。-1 = 押していない
+let absorbBtnId = -1; // 吸収ボタンを押している指（pointerId）
+let absEnergy = 0; // 吸収ゲージ（0 .. ABSORB_ENERGY_MAX）。Space を押している間だけ減る
+let absLocked = false; // true: ゲージが空になって Space が使えない（ABSORB_ENERGY_UNLOCK まで戻ると解除）
+let absorbing = false; // このフレーム、吸収が働いているか（水色の弾を吸えるのは true の間だけ）
 let hazards = []; // blast markers of the いろんな攻撃 patterns: { x, y, r, delay, life, age, done, burst } (see hazard())
 let gameMode = MODES[0]; // the chosen mode (see MODES in config.js)
 let modeIdx = 0; // highlighted entry on the mode select screen
@@ -370,7 +374,7 @@ const keys = {};
 /* admin mode (Shift+@ to open) */
 let adminOpen = false; // while true the game is paused and keys go to the panel
 
-/* ---- pause (Esc / Space / the tab being hidden). There is no on-screen pause button: it covered the reversed-controls countdown. ---- */
+/* ---- pause (Esc / the tab being hidden). There is no on-screen pause button: it covered the reversed-controls countdown. ---- */
 let paused = false; // true: the game is frozen and the pause menu is shown
 let pauseTick = 0; // counts frames while paused (keeps the spectators' picture alive)
 // the player can pause while fighting or choosing an orb (not while the AI plays: it has its own speed controls)
@@ -384,6 +388,7 @@ function setPaused(v) {
     for (const k in keys) keys[k] = false; // no key stays "held" across the pause
     touch = null;
     fireBtnId = -1;
+    absorbBtnId = -1;
     Sound.setPaused(v);
 }
 // quit from the pause menu: practice -> the form list, a real run -> the title screen (the run is abandoned)
@@ -1062,14 +1067,14 @@ window.addEventListener("keydown", (e) => {
     if (!e.repeat && !aiPlay) {
         const pk = e.key.toLowerCase();
         if (paused) {
-            if (pk === "escape" || pk === "enter" || pk === " ") {
+            if (pk === "escape" || pk === "enter") {
                 e.preventDefault();
                 setPaused(false);
             } else if (pk === "q") quitFromPause();
             return; // every other key is ignored while paused (so it cannot be taken as a secret-key guess)
         }
-        if ((pk === "escape" || pk === " ") && canPause()) {
-            if (pk === " ") e.preventDefault();
+        if (pk === "escape" && canPause()) {
+            // （Space はポーズではなく吸収ボタンになった）
             setPaused(true);
             return;
         }
@@ -1275,10 +1280,18 @@ const clampPlayer = () => {
 };
 canvas.addEventListener("pointerdown", (e) => {
     // 画面の放出ボタン（マウスでも指でも）。押している間は撃ち返す。移動の指とは別に数える
-    if (!aiPlay && !paused && state === S.PLAY && inReleaseBtn(canvasPoint(e))) {
-        fireBtnId = e.pointerId;
-        canvas.setPointerCapture(e.pointerId);
-        return;
+    if (!aiPlay && !paused && state === S.PLAY) {
+        const p = canvasPoint(e);
+        if (inReleaseBtn(p)) {
+            fireBtnId = e.pointerId;
+            canvas.setPointerCapture(e.pointerId);
+            return;
+        }
+        if (inAbsorbBtn(p)) {
+            absorbBtnId = e.pointerId;
+            canvas.setPointerCapture(e.pointerId);
+            return;
+        }
     }
     if (e.pointerType === "mouse") return;
     touch = { start: canvasPoint(e), px: player.x, py: player.y };
@@ -1295,6 +1308,10 @@ canvas.addEventListener("pointermove", (e) => {
 const endTouch = (e) => {
     if (e && e.pointerId === fireBtnId) {
         fireBtnId = -1; // 放出ボタンの指が離れた（移動の指はそのまま）
+        return;
+    }
+    if (e && e.pointerId === absorbBtnId) {
+        absorbBtnId = -1;
         return;
     }
     touch = null;
@@ -1696,6 +1713,10 @@ function absorbReset() {
     absorbed = 0;
     absHint = true;
     fireBtnId = -1;
+    absorbBtnId = -1;
+    absEnergy = ABSORB_ENERGY_MAX;
+    absLocked = false;
+    absorbing = false;
     absorbNewForm();
 }
 // 形態が変わるとき（最初・ボス撃破・黄玉の寄り道）: 雑魚の波を最初からにする。ストックは持ち越す
@@ -1718,10 +1739,15 @@ function spawnWave() {
     }
     if (absHint) {
         absHint = false;
-        absMsg = { text: "水色の輪の弾に近づいて吸収 → 放出で撃ち返せ", t: 260 };
+        absMsg = { text: "Space長押しで水色の弾を吸収 → Enter長押しで撃ち返せ", t: 260 };
     } else absMsg = { text: "第" + waveNo + "波：雑魚を倒してバリアを壊せ", t: 150 };
 }
 const releaseBtn = () => ({ x: W - 46, y: H - 58, r: 32 }); // 画面の放出ボタン（Enter キーでも撃ち返せる）
+const absorbBtn = () => ({ x: W - 122, y: H - 58, r: 32 }); // 画面の吸収ボタン（Space キーでも吸収できる）
+const inAbsorbBtn = (p) => {
+    const b = absorbBtn();
+    return Math.hypot(p.x - b.x, p.y - b.y) <= b.r + 10;
+};
 const inReleaseBtn = (p) => {
     const b = releaseBtn();
     return Math.hypot(p.x - b.x, p.y - b.y) <= b.r + 10;
@@ -1754,7 +1780,23 @@ function updateMinions() {
     if (absMsg && --absMsg.t <= 0) absMsg = null;
 }
 
+// 吸収ゲージ: Space（画面の「吸収」ボタン）を押している間は減り、押していないと自動で溜まる。
+// 空になると使えなくなり、ABSORB_ENERGY_UNLOCK まで溜まるとまた使える。AI は押しっぱなし
+function updateAbsorbEnergy() {
+    const want = aiPlay || keys[" "] || absorbBtnId >= 0;
+    if (absLocked && absEnergy >= ABSORB_ENERGY_MAX * ABSORB_ENERGY_UNLOCK) absLocked = false;
+    absorbing = !!want && !absLocked && absEnergy > 0;
+    if (absorbing) {
+        absEnergy -= 1;
+        if (absEnergy <= 0) {
+            absEnergy = 0;
+            absLocked = true; // 今のフレームまでは吸える。次から使えない
+        }
+    } else absEnergy = Math.min(ABSORB_ENERGY_MAX, absEnergy + ABSORB_ENERGY_RECHARGE);
+}
+
 function updateShots() {
+    updateAbsorbEnergy();
     // 放出: ボタン（Enter / 画面のボタン）を押している間、ストックを撃ち返す。AI は常に撃つ
     const releasing = aiPlay || keys.enter || fireBtnId >= 0;
     if (releasing && stock > 0 && frame % ABSORB_RELEASE_INTERVAL === 0) {
@@ -1854,8 +1896,8 @@ function updateBullets() {
         b.x += b.vx * f;
         b.y += b.vy * f;
         const d = Math.hypot(b.x - player.x, b.y - player.y);
-        if (b.soft && stock < ABSORB_MAX_STOCK && d < ABSORB_RADIUS) {
-            // 吸収: 弾は消えてストックになる（満タンの間は吸えず、普通に当たる）
+        if (b.soft && absorbing && stock < ABSORB_MAX_STOCK && d < ABSORB_RADIUS) {
+            // 吸収: Space を押している間だけ。弾は消えてストックになる（押していない / 満タンの間は吸えず、普通に当たる）
             stock++;
             absorbed++;
             burstFx(b.x, b.y, "#8ff5e0", 2, 2, 10);
@@ -2502,39 +2544,65 @@ function drawMinions() {
 function drawAbsorbRing() {
     const full = stock >= ABSORB_MAX_STOCK;
     ctx.save();
-    ctx.strokeStyle = full ? "#ffd36b" : "#8ff5e0";
     ctx.lineWidth = 2;
-    ctx.setLineDash([5, 6]);
-    ctx.beginPath();
-    ctx.arc(player.x, player.y, ABSORB_RADIUS, frame / 20, frame / 20 + 7);
-    ctx.stroke();
+    if (absorbing) {
+        // 吸収中: 明るい輪が回る
+        ctx.strokeStyle = full ? "#ffd36b" : BULLET_COLOR_SOFT;
+        ctx.setLineDash([5, 6]);
+        ctx.beginPath();
+        ctx.arc(player.x, player.y, ABSORB_RADIUS, frame / 20, frame / 20 + 7);
+        ctx.stroke();
+    } else {
+        // 吸収していない: 範囲だけうっすら（使えないときは赤）
+        ctx.globalAlpha = 0.22;
+        ctx.strokeStyle = absLocked ? "#f66" : "#fff";
+        ctx.setLineDash([2, 8]);
+        ctx.beginPath();
+        ctx.arc(player.x, player.y, ABSORB_RADIUS, 0, PI * 2);
+        ctx.stroke();
+    }
     ctx.restore();
 }
+function drawRoundBtn(b, on, color, label, sub) {
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, b.r, 0, PI * 2);
+    ctx.fillStyle = on ? color + "59" : color + "24";
+    ctx.fill();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    drawText(label, b.x, b.y + 2, 15, color);
+    drawText(sub, b.x, b.y + 18, 10, color);
+}
+// 左下のゲージは下から: ♥（H-10）→ かすり（H-38）→ ストック（H-64）→ 吸収（H-90）。かすりゲージ（drawBetaHud）と重ならないよう間をあけてある
 function drawAbsorbHud() {
     if (state !== S.PLAY) return;
     const full = stock >= ABSORB_MAX_STOCK;
+    const GW = 160;
+    // ストック
     ctx.fillStyle = "#26314a";
-    ctx.fillRect(10, H - 40, 160, 8);
-    ctx.fillStyle = full ? "#ffd36b" : "#8ff5e0";
-    ctx.fillRect(10, H - 40, (160 * stock) / ABSORB_MAX_STOCK, 8);
-    drawText("ストック " + stock + "/" + ABSORB_MAX_STOCK + (full ? "（満タン：もう吸えない）" : ""), 10, H - 46, 11, "#cfe", "left");
+    ctx.fillRect(10, H - 64, GW, 8);
+    ctx.fillStyle = full ? "#ffd36b" : BULLET_COLOR_SOFT;
+    ctx.fillRect(10, H - 64, (GW * stock) / ABSORB_MAX_STOCK, 8);
+    drawText("ストック " + stock + "/" + ABSORB_MAX_STOCK + (full ? "（満タン：もう吸えない）" : ""), 10, H - 68, 11, "#cfe", "left");
+    // 吸収ゲージ（Space）
+    ctx.fillStyle = "#26314a";
+    ctx.fillRect(10, H - 90, GW, 8);
+    ctx.fillStyle = absLocked ? "#f66" : BULLET_COLOR_SOFT;
+    ctx.fillRect(10, H - 90, (GW * absEnergy) / ABSORB_ENERGY_MAX, 8);
+    if (absLocked) {
+        ctx.fillStyle = "#fff"; // ここまで戻ると、また使える
+        ctx.fillRect(10 + GW * ABSORB_ENERGY_UNLOCK - 1, H - 92, 2, 12);
+    }
+    drawText(absLocked ? "吸収（充電中…）" : absorbing ? "吸収中" : "吸収 [Space]", 10, H - 94, 11, absLocked ? "#f99" : "#cfe", "left");
     if (absMsg) {
         ctx.globalAlpha = Math.min(1, absMsg.t / 30);
-        drawText(absMsg.text, CX, H - 96, 15, "#fff");
+        drawText(absMsg.text, CX, H - 130, 15, "#fff");
         ctx.globalAlpha = 1;
     }
     if (!aiPlay) {
-        const b = releaseBtn();
-        const on = fireBtnId >= 0 || keys.enter;
-        ctx.beginPath();
-        ctx.arc(b.x, b.y, b.r, 0, PI * 2);
-        ctx.fillStyle = on ? "rgba(255,211,107,.35)" : "rgba(255,211,107,.14)";
-        ctx.fill();
-        ctx.strokeStyle = "#ffd36b";
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        drawText("放出", b.x, b.y + 2, 15, "#ffd36b");
-        drawText("Enter", b.x, b.y + 18, 10, "#ffd36b");
+        drawRoundBtn(absorbBtn(), absorbing, "#8ff5e0", "吸収", "Space");
+        drawRoundBtn(releaseBtn(), fireBtnId >= 0 || keys.enter, "#ffd36b", "放出", "Enter");
     }
 }
 function drawPlayer(color) {
@@ -2838,7 +2906,7 @@ function drawField() {
         "#f66",
         "left",
     );
-    if (practice) drawText("練習　Esc / Space: ポーズ", CX, H - 10, 11, "#6d6");
+    if (practice) drawText("練習　Esc: ポーズ", CX, H - 10, 11, "#6d6");
     // top right: the colour that fell last (the base of the next orb selection, see enterSelect)
     if (lastOrbColor) {
         const lo = ORBS[lastOrbColor];
@@ -3210,7 +3278,7 @@ function drawOverlay() {
                     "#fff",
                 );
             drawText("移動: WASD・矢印キー / スマホは画面をドラッグ", CX, 546, 14, "#889");
-            drawText("攻撃: 水色の輪の弾を吸収 → Enter / 放出ボタンで撃ち返す", CX, 566, 13, "#889");
+            drawText("攻撃: Space長押しで水色の弾を吸収 → Enter長押しで撃ち返す", CX, 566, 13, "#889");
             drawScoreboard();
             drawBoardTabs();
             {
@@ -3518,7 +3586,7 @@ function drawPause() {
     ctx.lineWidth = 2;
     ctx.strokeRect(q.x, q.y, q.w, q.h);
     drawText(practice ? "形態選択へ" : "やめてタイトルへ", q.x + q.w / 2, q.y + 32, 18, "#ccd");
-    drawText("Esc / Enter / Space: 再開　Q: " + (practice ? "形態選択へ" : "やめる"), CX, 430, 12, "#aab");
+    drawText("Esc / Enter: 再開　Q: " + (practice ? "形態選択へ" : "やめる"), CX, 430, 12, "#aab");
     if (!practice) drawText("やめると、この挑戦は最初からになります", CX, 452, 12, "#f99");
 }
 

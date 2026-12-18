@@ -260,9 +260,8 @@ const t = vm.runInContext(`(function () {
     ok("pause menu buttons are inside the screen and do not overlap", [rb, qb].every((b) => b.x >= 0 && b.y >= 0 && b.x + b.w <= W && b.y + b.h <= H) && rb.y + rb.h < qb.y);
     ok("pausing is only possible while fighting", canPause() === true && (state = S.TITLE, canPause() === false) && (state = S.PLAY, true));
     fire("keydown", { key: " " });
-    ok("Space pauses too", paused === true);
-    fire("keydown", { key: " " });
-    ok("Space resumes", paused === false);
+    ok("Space does NOT pause (it is the absorb key now)", paused === false);
+    fire("keyup", { key: " " });
     setPaused(true); fire("keydown", { key: "q" });
     ok("Q quits a real run to the title", paused === false && state === S.TITLE);
     practMode = 0; practForm = 0; startPractice(); setPaused(true); fire("keydown", { key: "q" });
