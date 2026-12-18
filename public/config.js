@@ -215,11 +215,21 @@ const BOSS_MOVE_PERIOD = 120; // boss sway speed: bigger = slower (frames / radi
 const BOSS_HIT_HALF_W = 42; // boss hit box (half width / half height) for the player's shots
 const BOSS_HIT_HALF_H = 24;
 
-// ---- player shots (auto fire) ----
-const PLAYER_SHOT_INTERVAL = 8; // fire every N frames (smaller = more damage per second)
-const PLAYER_SHOT_SPEED = 10; // pixels per frame
-const PLAYER_SHOT_SPACING = 8; // the two shots are this far left / right of the player
-const PLAYER_SHOT_OFFSET_Y = 10; // and this far above the player
+// ---- 吸収システム (absorb.html から移植: 自機は撃てない。敵の弾を吸収してストックし、放出で撃ち返す) ----
+// 水色の輪がついた弾 (SOFT_BULLET_TYPES) は近づくと吸収される。白い芯の弾 (それ以外) は吸えず、当たると被弾。
+const ABSORB_RADIUS = 30; // 自機からこの距離に入った「吸える弾」は自動で吸収される
+const ABSORB_MAX_STOCK = 60; // ストックの上限（満タンの間は吸えない）
+const ABSORB_START_STOCK = 10; // 出撃時のストック
+const ABSORB_RELEASE_INTERVAL = 3; // 放出ボタンを押している間、N フレームごとに撃ち返す
+const ABSORB_RELEASE_PER = 2; // 1 回の放出で撃つ発数（最大）
+const ABSORB_SHOT_DAMAGE = 4; // 撃ち返した弾 1 発がボスに与えるダメージ（ボスHPは自動連射時代のまま。小さいほど長期戦）
+const ABSORB_SHOT_SPEED = 12; // 撃ち返した弾の最高速度（px/フレーム）
+const ABSORB_SHOT_TURN = 0.14; // 撃ち返した弾の追尾の曲がりやすさ（ラジアン/フレーム）
+const ABSORB_BARRIER_OPEN_FRAMES = 420; // 雑魚を全滅させるとバリアが消えている時間（60 フレーム ≒ 1 秒）
+const ABSORB_MINION_HP = 4; // 雑魚 1 体の耐久（撃ち返した弾 1 発 = 1）
+const ABSORB_MINION_MAX = 6; // 1 波の雑魚の最大数（波ごとに 3, 4, 5, 6, 6 ... と増える。形態が変わると 3 に戻る）
+const ABSORB_BARRIER_R = 56; // ボスのバリアの半径（描画用）
+
 const HISTORY_FRAMES = 60; // how long the player's position is remembered ("fake" homing aims at the oldest)
 
 // ---- form flow ----
@@ -554,6 +564,7 @@ const ORBS = {
             queue = [];
             patIdx = 0;
             patTime = 0;
+            absorbNewForm(); // 雑魚の波も 1 波目から
         },
     },
     // purple: fake game over (longer each time), then invincibility when it ends
@@ -728,6 +739,9 @@ const BULLET_TYPES = {
         paces: [],
         randomTempo: false,
     },
+    // 吸収システムの雑魚が撃つ弾（吸える / 吸えない）
+    aSoft: { r: 5, color: "#8ff5e0", paces: [], randomTempo: false },
+    aHard: { r: 8, color: "#ff4f86", paces: [], randomTempo: false },
     vBack: {
         r: 5,
         color: "#ff4169",
@@ -738,6 +752,13 @@ const BULLET_TYPES = {
         randomTempo: false,
     },
 };
+
+// 吸収できる弾の種類。ここに無い種類（wall / homing / splitter / big / vHome / vSplit / vDive / aHard）は吸えない。
+// shoot() が弾ごとに b.soft を決める（shoot(type, ..., { soft: false }) で 1 発だけ上書きもできる）。
+const SOFT_BULLET_TYPES = new Set([
+    "normal", "yellow", "cyan", "aqua", "trail", "lateHome", "freeze", "boomerang", "accel", "lag", "swirl",
+    "v", "vSmall", "vBounce", "vBack", "aSoft",
+]);
 
 /* ============================================================================
  *  5. PACE (緩急: speed changes over a bullet's life)

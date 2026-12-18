@@ -66,6 +66,16 @@ let shake = 0; // frames of screen shake left
 let bossFlash = 0; // frames the boss is drawn with a white flash (after being hit)
 let boss; // { x, y, hp, max }
 let bullets, beams, shots, orbs, queue, history;
+// 吸収システム (config.js の ABSORB_*): ストック・雑魚・バリア・放出ボタン
+let stock = 0; // 吸収して溜めた弾の数（放出で撃ち返す）
+let absorbed = 0; // この挑戦で吸収した弾の数
+let minions = []; // 雑魚: { bx, by, x, y, hp, cd, ph }
+let barrier = true; // true の間はボスにダメージが入らない（雑魚を全滅させると消える）
+let barrierT = 0; // バリアが消えている残りフレーム
+let waveNo = 0; // この形態で何波目か
+let absMsg = null; // 画面下のメッセージ: { text, t }
+let absHint = true; // 出撃直後だけ操作説明を出す
+let fireBtnId = -1; // 放出ボタンを押している指（pointerId）。-1 = 押していない
 let hazards = []; // blast markers of the いろんな攻撃 patterns: { x, y, r, delay, life, age, done, burst } (see hazard())
 let gameMode = MODES[0]; // the chosen mode (see MODES in config.js)
 let modeIdx = 0; // highlighted entry on the mode select screen
@@ -233,6 +243,7 @@ function resetGame() {
     orbs = [];
     queue = [];
     history = [];
+    absorbReset();
     speedMul = gameMode.startSpeedMul;
     dmgMul = 1;
     phase = 0;
@@ -372,6 +383,7 @@ function setPaused(v) {
     paused = v;
     for (const k in keys) keys[k] = false; // no key stays "held" across the pause
     touch = null;
+    fireBtnId = -1;
     Sound.setPaused(v);
 }
 // quit from the pause menu: practice -> the form list, a real run -> the title screen (the run is abandoned)
@@ -1262,6 +1274,12 @@ const clampPlayer = () => {
     player.y = Math.max(8, Math.min(H - 8, player.y));
 };
 canvas.addEventListener("pointerdown", (e) => {
+    // 画面の放出ボタン（マウスでも指でも）。押している間は撃ち返す。移動の指とは別に数える
+    if (!aiPlay && !paused && state === S.PLAY && inReleaseBtn(canvasPoint(e))) {
+        fireBtnId = e.pointerId;
+        canvas.setPointerCapture(e.pointerId);
+        return;
+    }
     if (e.pointerType === "mouse") return;
     touch = { start: canvasPoint(e), px: player.x, py: player.y };
     canvas.setPointerCapture(e.pointerId);
@@ -1274,7 +1292,11 @@ canvas.addEventListener("pointermove", (e) => {
     player.y = touch.py + dir * (q.y - touch.start.y);
     clampPlayer();
 });
-const endTouch = () => {
+const endTouch = (e) => {
+    if (e && e.pointerId === fireBtnId) {
+        fireBtnId = -1; // 放出ボタンの指が離れた（移動の指はそのまま）
+        return;
+    }
     touch = null;
 };
 canvas.addEventListener("pointerup", endTouch);
@@ -1361,6 +1383,7 @@ function shoot(type, x, y, angle, speed, opts = {}) {
         vy: Math.sin(angle) * v,
         speed: v, // base speed (already multiplied by speedMul)
         age: 0, // frames since it appeared
+        soft: SOFT_BULLET_TYPES.has(type), // 吸収できる弾か（config.js の SOFT_BULLET_TYPES）
         ...opts, // per-shot overrides (r, color, path, accelX, tempo ...)
     });
 }
@@ -1665,29 +1688,120 @@ function movePlayer() {
     clampPlayer();
 }
 
-function updateShots() {
-    if (frame % PLAYER_SHOT_INTERVAL === 0) {
-        const sy = player.y - PLAYER_SHOT_OFFSET_Y;
-        Sound.se("shot");
-        shots.push(
-            { x: player.x - PLAYER_SHOT_SPACING, y: sy },
-            { x: player.x + PLAYER_SHOT_SPACING, y: sy },
-        );
+// 吸収システム: 放出（撃ち返し）・雑魚・バリア。absorb.html の戦闘システムを移植したもの
+function absorbReset() {
+    stock = ABSORB_START_STOCK;
+    absorbed = 0;
+    absHint = true;
+    fireBtnId = -1;
+    absorbNewForm();
+}
+// 形態が変わるとき（最初・ボス撃破・黄玉の寄り道）: 雑魚の波を最初からにする。ストックは持ち越す
+function absorbNewForm() {
+    shots = [];
+    minions = [];
+    waveNo = 0;
+    absMsg = null;
+    spawnWave();
+}
+function spawnWave() {
+    waveNo++;
+    const n = Math.min(ABSORB_MINION_MAX, 2 + waveNo);
+    barrier = true;
+    minions = [];
+    for (let i = 0; i < n; i++) {
+        const bx = 40 + ((W - 80) * (i + 0.5)) / n;
+        const by = rand(190, 250);
+        minions.push({ bx, by, x: bx, y: by, hp: ABSORB_MINION_HP, cd: rand(30, 90), ph: rand(0, 6.28) });
     }
-    shots = shots.filter((s) => {
-        s.y -= PLAYER_SHOT_SPEED;
-        if (
-            Math.abs(s.x - boss.x) < BOSS_HIT_HALF_W &&
-            Math.abs(s.y - boss.y) < BOSS_HIT_HALF_H
-        ) {
-            boss.hp -= attackMul * (grazePower > 0 ? GRAZE_POWER_MUL : 1); // 1 normally, more with the admin slider / graze power-up
-            bossFlash = 3;
-            Sound.se("bossHit");
-            burstFx(s.x, s.y, "#9ef", 2, 2.5, 10); // tiny sparks at the hit point
+    if (absHint) {
+        absHint = false;
+        absMsg = { text: "水色の輪の弾に近づいて吸収 → 放出で撃ち返せ", t: 260 };
+    } else absMsg = { text: "第" + waveNo + "波：雑魚を倒してバリアを壊せ", t: 150 };
+}
+const releaseBtn = () => ({ x: W - 46, y: H - 58, r: 32 }); // 画面の放出ボタン（Enter キーでも撃ち返せる）
+const inReleaseBtn = (p) => {
+    const b = releaseBtn();
+    return Math.hypot(p.x - b.x, p.y - b.y) <= b.r + 10;
+};
+
+function updateMinions() {
+    for (const z of minions) {
+        z.x = z.bx + Math.sin(frame / 50 + z.ph) * 50;
+        z.y = z.by + Math.cos(frame / 70 + z.ph) * 18;
+        if (--z.cd <= 0) {
+            z.cd = rand(80, 130);
+            const a = aim(z.x, z.y);
+            const hard = Math.random() < 0.25; // 真ん中の 1 発だけ吸えない弾になることがある
+            for (let i = -1; i <= 1; i++) shoot(hard && i === 0 ? "aHard" : "aSoft", z.x, z.y, a + i * 0.2, 2.8);
+        }
+    }
+    const before = minions.length;
+    minions = minions.filter((z) => {
+        if (z.hp > 0) return true;
+        burstFx(z.x, z.y, "#fb4", 10, 3, 18);
+        ringFx(z.x, z.y, "#fff", 26, 14);
+        return false;
+    });
+    if (barrier && before > 0 && minions.length === 0) {
+        barrier = false;
+        barrierT = ABSORB_BARRIER_OPEN_FRAMES;
+        absMsg = { text: "バリア解除！ 溜めた弾でボスを撃て", t: 200 };
+        ringFx(boss.x, boss.y, "#8ff5e0", ABSORB_BARRIER_R + 20, 22);
+    } else if (!barrier && --barrierT <= 0) spawnWave();
+    if (absMsg && --absMsg.t <= 0) absMsg = null;
+}
+
+function updateShots() {
+    // 放出: ボタン（Enter / 画面のボタン）を押している間、ストックを撃ち返す。AI は常に撃つ
+    const releasing = aiPlay || keys.enter || fireBtnId >= 0;
+    if (releasing && stock > 0 && frame % ABSORB_RELEASE_INTERVAL === 0) {
+        const k = Math.min(ABSORB_RELEASE_PER, stock);
+        stock -= k;
+        if (frame % (ABSORB_RELEASE_INTERVAL * 2) === 0) Sound.se("shot");
+        for (let i = 0; i < k; i++)
+            shots.push({ x: player.x + (i ? 9 : -9), y: player.y - 12, vx: rand(-1.5, 1.5), vy: -9 });
+    }
+    shots = shots.filter((q) => {
+        // いちばん近い雑魚を追う。雑魚がいなければボス
+        let tg = boss;
+        let bd = Infinity;
+        for (const z of minions) {
+            const d = Math.hypot(z.x - q.x, z.y - q.y);
+            if (d < bd) {
+                bd = d;
+                tg = z;
+            }
+        }
+        const want = Math.atan2(tg.y - q.y, tg.x - q.x);
+        let ca = Math.atan2(q.vy, q.vx);
+        const da = ((want - ca + PI * 3) % (PI * 2)) - PI;
+        ca += Math.max(-ABSORB_SHOT_TURN, Math.min(ABSORB_SHOT_TURN, da));
+        const v = Math.min(ABSORB_SHOT_SPEED, Math.hypot(q.vx, q.vy) + 0.5);
+        q.vx = Math.cos(ca) * v;
+        q.vy = Math.sin(ca) * v;
+        q.x += q.vx;
+        q.y += q.vy;
+        for (const z of minions)
+            if (Math.hypot(z.x - q.x, z.y - q.y) < 22) {
+                z.hp--;
+                burstFx(q.x, q.y, "#9ef", 2, 2.5, 8);
+                return false;
+            }
+        if (Math.abs(q.x - boss.x) < BOSS_HIT_HALF_W && Math.abs(q.y - boss.y) < BOSS_HIT_HALF_H) {
+            if (barrier) burstFx(q.x, q.y, "#8ff5e0", 1, 2, 6); // バリアに弾かれる（ダメージなし）
+            else {
+                // 管理画面の攻撃力スライダー・かすりの攻撃力アップも、撃ち返した弾のダメージに掛かる
+                boss.hp -= ABSORB_SHOT_DAMAGE * attackMul * (grazePower > 0 ? GRAZE_POWER_MUL : 1);
+                bossFlash = 3;
+                if (frame % 4 === 0) Sound.se("bossHit");
+                burstFx(q.x, q.y, "#9ef", 2, 2.5, 10);
+            }
             return false;
         }
-        return s.y > -10;
+        return q.y > -30 && q.y < H + 30 && q.x > -30 && q.x < W + 30;
     });
+    updateMinions();
 }
 
 function runPatterns() {
@@ -1738,6 +1852,13 @@ function updateBullets() {
         b.x += b.vx * f;
         b.y += b.vy * f;
         const d = Math.hypot(b.x - player.x, b.y - player.y);
+        if (b.soft && stock < ABSORB_MAX_STOCK && d < ABSORB_RADIUS) {
+            // 吸収: 弾は消えてストックになる（満タンの間は吸えず、普通に当たる）
+            stock++;
+            absorbed++;
+            burstFx(b.x, b.y, "#8ff5e0", 2, 2, 10);
+            return false;
+        }
         if (d < b.r + PLAYER_HIT_R) hurtPlayer();
         else if (!b.grazed && b.type !== "wall" && d < b.r + PLAYER_HIT_R + GRAZE_EXTRA_R) {
             b.grazed = true; // a bullet counts once
@@ -1807,6 +1928,7 @@ function checkBossDefeated() {
     orbs = [];
     patTime = 0;
     patIdx = 0;
+    absorbNewForm(); // 次の形態: 雑魚の波を 1 波目から
     if (detour) {
         // the form 1 boss is beaten: go back to the form we came from, with the HP it had
         detour = false;
@@ -2348,6 +2470,71 @@ const fillScreen = (color) => {
     ctx.fillRect(0, 0, W, H);
 };
 
+function drawBarrier() {
+    if (!barrier || state === S.OVER) return;
+    ctx.save();
+    ctx.strokeStyle = "#8ff5e0";
+    ctx.lineWidth = 3;
+    ctx.globalAlpha = 0.55 + 0.3 * Math.sin(frame / 8);
+    ctx.beginPath();
+    ctx.arc(boss.x, boss.y, ABSORB_BARRIER_R, 0, PI * 2);
+    ctx.stroke();
+    ctx.restore();
+}
+function drawMinions() {
+    for (const z of minions) {
+        ctx.fillStyle = "#ffb348";
+        ctx.beginPath();
+        ctx.moveTo(z.x, z.y - 18);
+        ctx.lineTo(z.x + 16, z.y);
+        ctx.lineTo(z.x, z.y + 18);
+        ctx.lineTo(z.x - 16, z.y);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "#3a2a10";
+        ctx.fillRect(z.x - 12, z.y - 26, 24, 3);
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(z.x - 12, z.y - 26, (24 * Math.max(0, z.hp)) / ABSORB_MINION_HP, 3);
+    }
+}
+function drawAbsorbRing() {
+    const full = stock >= ABSORB_MAX_STOCK;
+    ctx.save();
+    ctx.strokeStyle = full ? "#ffd36b" : "#8ff5e0";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([5, 6]);
+    ctx.beginPath();
+    ctx.arc(player.x, player.y, ABSORB_RADIUS, frame / 20, frame / 20 + 7);
+    ctx.stroke();
+    ctx.restore();
+}
+function drawAbsorbHud() {
+    if (state !== S.PLAY) return;
+    const full = stock >= ABSORB_MAX_STOCK;
+    ctx.fillStyle = "#26314a";
+    ctx.fillRect(10, H - 40, 160, 8);
+    ctx.fillStyle = full ? "#ffd36b" : "#8ff5e0";
+    ctx.fillRect(10, H - 40, (160 * stock) / ABSORB_MAX_STOCK, 8);
+    drawText("ストック " + stock + "/" + ABSORB_MAX_STOCK + (full ? "（満タン：もう吸えない）" : ""), 10, H - 46, 11, "#cfe", "left");
+    if (absMsg) {
+        ctx.globalAlpha = Math.min(1, absMsg.t / 30);
+        drawText(absMsg.text, CX, H - 96, 15, "#fff");
+        ctx.globalAlpha = 1;
+    }
+    if (!aiPlay) {
+        const b = releaseBtn();
+        const on = fireBtnId >= 0 || keys.enter;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r, 0, PI * 2);
+        ctx.fillStyle = on ? "rgba(255,211,107,.35)" : "rgba(255,211,107,.14)";
+        ctx.fill();
+        ctx.strokeStyle = "#ffd36b";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        drawText("放出", b.x, b.y + 2, 15, "#ffd36b");
+        drawText("Enter", b.x, b.y + 18, 10, "#ffd36b");
+    }
+}
 function drawPlayer(color) {
     const { x, y } = player;
     ctx.save();
@@ -2520,6 +2707,7 @@ function drawField() {
     drawBackdrop();
     // boss
     drawBoss();
+    drawBarrier();
 
     // beams (warning line, then the real beam)
     for (const b of beams) {
@@ -2588,6 +2776,14 @@ function drawField() {
         drawCircle(b.x, b.y, b.r + 1.5, b.color, false);
         drawCircle(b.x, b.y, b.r, b.color);
         drawCircle(b.x - b.r * 0.25, b.y - b.r * 0.25, Math.max(1, b.r * 0.22), "rgba(255,255,255,.72)");
+        if (b.soft) {
+            // 吸える弾: 水色の輪
+            ctx.strokeStyle = "rgba(143,245,224,.95)";
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.arc(b.x, b.y, b.r + 3.5, 0, 7);
+            ctx.stroke();
+        } else drawCircle(b.x, b.y, Math.max(1.5, b.r * 0.4), "#fff"); // 吸えない弾: 白い芯
         ctx.globalAlpha = 1;
     }
     // falling orbs
@@ -2595,9 +2791,15 @@ function drawField() {
         const c = ORBS[o.id].color;
         drawOrb(o.x, o.y, 12, c, true);
     }
-    // player shots and the player (blinks while invincible)
-    ctx.fillStyle = "#9ef";
-    shots.forEach((s) => ctx.fillRect(s.x - 1, s.y - 6, 3, 10));
+    // 雑魚・撃ち返した弾・吸収の輪・自機（無敵中は点滅）
+    drawMinions();
+    ctx.fillStyle = "#ffd36b";
+    shots.forEach((s) => {
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, 4, 0, 7);
+        ctx.fill();
+    });
+    drawAbsorbRing();
     if (player.inv % 6 < 3)
         drawPlayer(grazePower > 0 ? "#fd3" : dmgMul >= 3 ? "#f55" : dmgMul > 1 ? "#3c3" : "#4df");
     drawFx();
@@ -2606,7 +2808,7 @@ function drawField() {
     // HUD
     ctx.fillStyle = "#333";
     ctx.fillRect(10, 10, W - 20, 8);
-    ctx.fillStyle = "#e44";
+    ctx.fillStyle = barrier ? "#6b7a99" : "#e44"; // バリア中は灰色
     ctx.fillRect(10, 10, ((W - 20) * Math.max(0, boss.hp)) / boss.max, 8);
     const formTitle = gameMode.formTitles && gameMode.formTitles[fightForm()]; // 理不尽 forms 5-7 have a subtitle
     drawText(
@@ -2624,6 +2826,7 @@ function drawField() {
         "left",
     );
     if (gameMode.rl) drawText(RL.hud(), 10, 52, 11, "#6d6", "left"); // what the boss AI is doing
+    drawAbsorbHud();
     // many hearts would not fit: show "♥×N" above 16
     drawText(
         player.hp > 16 ? "♥×" + player.hp : "♥".repeat(Math.max(0, player.hp)),
@@ -3004,13 +3207,8 @@ function drawOverlay() {
                     22,
                     "#fff",
                 );
-            drawText(
-                "移動: WASD・矢印キー / スマホは画面をドラッグ　攻撃: 自動",
-                CX,
-                560,
-                14,
-                "#889",
-            );
+            drawText("移動: WASD・矢印キー / スマホは画面をドラッグ", CX, 546, 14, "#889");
+            drawText("攻撃: 水色の輪の弾を吸収 → Enter / 放出ボタンで撃ち返す", CX, 566, 13, "#889");
             drawScoreboard();
             drawBoardTabs();
             {

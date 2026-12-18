@@ -50,6 +50,7 @@
 | 構文チェック | `node --check public/script.js` / `node --check public/config.js` / beta も同様 |
 | 画面遷移で例外が出ないか | `node tools/smoke-test.js`（/beta は `--beta`） |
 | 超理不尽モードの全1000技（例外・予告0.7秒・数の上限） | `node tools/ultra-test.js` |
+| 吸収・放出・バリア・雑魚の波（/play の戦闘システム） | `node tools/absorb-test.js` |
 | 課金（アカウント・Webhook・返金・鍵）のサーバー側 | `node tools/payments-test.js` |
 | 未購入のメニュー（鍵つき項目→購入画面） | `node tools/smoke-test.js --locked` |
 | 同・予告を見て動くボットで避けられるか | `node tools/ultra-test.js --oracle --form 3`（全形態で約45分。`--range 700-720` `--only 701` も可） |
