@@ -4,21 +4,37 @@
     const lobby = document.getElementById("lobby"), status = document.getElementById("status");
     const roomInput = document.getElementById("roomCode"), inviteRow = document.getElementById("inviteRow");
     const keys = new Set(); let ws, room = null, seat = -1, target = null, errorTimer;
+    let reconnectTimer = null, reconnectDelay = 1000, manuallyClosed = false;
     const send = (m) => { if (ws?.readyState === 1) ws.send(JSON.stringify(m)); };
     function joinRoom(code) { send({ t: "join", code: String(code).toUpperCase(), name: playerName() }); }
     const playerName = () => document.getElementById("name").value.trim() || "プレイヤー";
     function connect() {
         const proto = location.protocol === "https:" ? "wss:" : "ws:";
         ws = new WebSocket(`${proto}//${location.host}/coop-ws`);
-        ws.onopen = () => { const code = new URLSearchParams(location.search).get("room"); if (code) joinRoom(code); };
+        ws.onopen = () => {
+            reconnectDelay = 1000;
+            status.textContent = "通信しました";
+            clearTimeout(errorTimer);
+            const code = room?.code || new URLSearchParams(location.search).get("room");
+            if (code) joinRoom(code);
+        };
         ws.onmessage = (e) => {
             let m; try { m = JSON.parse(e.data); } catch { return; }
             if (m.t === "joined") { seat = m.seat; room = m.state; roomInput.value = room.code; history.replaceState(null, "", `/coop?room=${room.code}`); inviteRow.classList.remove("hide"); document.getElementById("create").disabled = true; document.getElementById("join").disabled = true; renderLobby(); }
             if (m.t === "state") { room = m.s; renderLobby(); }
             if (m.t === "error") { status.textContent = m.message; clearTimeout(errorTimer); errorTimer = setTimeout(() => status.textContent = "", 4000); }
         };
-        ws.onclose = () => { status.textContent = "通信が切れました。再読み込みしてください"; };
+        ws.onclose = () => {
+            if (manuallyClosed) return;
+            status.textContent = "通信が切れました。再接続しています…";
+            clearTimeout(reconnectTimer);
+            reconnectTimer = setTimeout(connect, reconnectDelay);
+            reconnectDelay = Math.min(reconnectDelay * 2, 15000);
+        };
     }
+    // Lobby screens can stay open without gameplay traffic. Keep reverse proxies from
+    // treating the WebSocket as idle; the server answers this application heartbeat.
+    setInterval(() => send({ t: "ping" }), 20000);
     document.getElementById("create").onclick = () => send({ t: "create", name: playerName() });
     document.getElementById("join").onclick = () => joinRoom(roomInput.value.trim());
     document.getElementById("start").onclick = () => send({ t: room?.phase === "lobby" ? "start" : "again" });

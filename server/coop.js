@@ -58,7 +58,9 @@ function attach(server) {
             if (++count > 60) return ws.close(1008);
             let m; try { m = JSON.parse(raw); } catch (_) { return; }
             if (!m || typeof m.t !== "string") return;
-            if (m.t === "create") {
+            if (m.t === "ping") {
+                send(ws, { t: "pong" });
+            } else if (m.t === "create") {
                 if (rooms.size >= 100) for (const [key, old] of rooms) if (Date.now() - old.updatedAt > 3600000) rooms.delete(key);
                 if (rooms.size >= 100) return send(ws, { t: "error", message: "部屋が混み合っています。少し待ってから試してください" });
                 let id; do { id = code(); } while (rooms.has(id));
