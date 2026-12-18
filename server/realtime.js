@@ -95,9 +95,10 @@ function sanitizeSnap(s) {
 /* ---------- hub ---------- */
 function attach(server) {
     const allowed = (process.env.ALLOWED_ORIGINS || "").split(",").map((x) => x.trim()).filter(Boolean);
+    // noServer: several WebSocketServers can't share one http server with `path` (ws answers
+    // 400 to every other path), so each one is routed by URL in the upgrade handler below
     const wss = new WebSocketServer({
-        server,
-        path: "/ws",
+        noServer: true,
         maxPayload: 32 * 1024,
         // only pages served by this server (or ALLOWED_ORIGINS) may open the socket
         verifyClient: ({ origin, req }) => {
@@ -109,6 +110,10 @@ function attach(server) {
                 return false;
             }
         },
+    });
+    server.on("upgrade", (req, socket, head) => {
+        if (new URL(req.url, "http://localhost").pathname !== "/ws") return;
+        wss.handleUpgrade(req, socket, head, (ws) => wss.emit("connection", ws, req));
     });
 
     let nextId = 1;

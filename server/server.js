@@ -638,6 +638,11 @@ async function main() {
     });
     require("./realtime.js").attach(server); // WebSocket: online count + spectating
     require("./coop.js").attach(server); // WebSocket: co-op boss raid
+    // any other upgrade request: close it instead of leaving the socket hanging
+    server.on("upgrade", (req, socket) => {
+        const p = new URL(req.url, "http://localhost").pathname;
+        if (p !== "/ws" && p !== "/coop-ws") socket.destroy();
+    });
 }
 
 if (require.main === module) {

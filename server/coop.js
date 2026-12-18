@@ -9,11 +9,15 @@ const cleanRoom = (r) => ({ code: r.code, phase: r.phase, hp: r.hp, maxHp: r.max
     players: r.players.map((p) => p ? { x: p.x, y: p.y, hp: p.hp, inv: p.inv, alive: p.alive, name: p.name } : null),
     bullets: r.bullets.map((b) => [b.x, b.y, b.r]), enemyShots: r.enemyShots.map((b) => [b.x, b.y]), boss: { x: r.bossX, y: 90 }, message: r.message || "" });
 function attach(server) {
-    const wss = new WebSocketServer({ server, path: "/coop-ws", maxPayload: 2048,
+    const wss = new WebSocketServer({ noServer: true, maxPayload: 2048,
         verifyClient: ({ origin, req }) => {
             if (!origin) return true;
             try { return new URL(origin).host === req.headers.host; } catch (_) { return false; }
         },
+    });
+    server.on("upgrade", (req, socket, head) => {
+        if (new URL(req.url, "http://localhost").pathname !== "/coop-ws") return;
+        wss.handleUpgrade(req, socket, head, (ws) => wss.emit("connection", ws, req));
     });
     const send = (ws, data) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(data)); };
     const broadcast = (r) => { const msg = { t: "state", s: cleanRoom(r) }; r.players.forEach((p) => p && send(p.ws, msg)); };
