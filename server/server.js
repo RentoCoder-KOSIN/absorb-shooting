@@ -382,6 +382,8 @@ function createApp(store, rl, payments) {
     app.get("/play", (req, res) =>
         res.sendFile(path.join(PUBLIC_DIR, "index.html")),
     ); // ゲーム本体
+    app.get("/coop", (req, res) => res.sendFile(path.join(PUBLIC_DIR, "coop.html")));
+    app.get("/coop.js", (req, res) => res.sendFile(path.join(PUBLIC_DIR, "coop.js")));
 
     // /beta: 実験用ルート。public/beta/ にあるファイルを優先し、なければ public/ にフォールバック
     const BETA_DIR = path.join(PUBLIC_DIR, "beta");
@@ -635,6 +637,7 @@ async function main() {
             .finally(() => process.exit(0));
     });
     require("./realtime.js").attach(server); // WebSocket: online count + spectating
+    require("./coop.js").attach(server); // WebSocket: co-op boss raid
 }
 
 if (require.main === module) {
