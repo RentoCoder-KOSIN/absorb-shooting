@@ -384,6 +384,7 @@ function createApp(store, rl, payments) {
     ); // ゲーム本体
     app.get("/coop", (req, res) => res.sendFile(path.join(PUBLIC_DIR, "coop.html")));
     app.get("/coop.js", (req, res) => res.sendFile(path.join(PUBLIC_DIR, "coop.js")));
+    app.get("/absorb", (req, res) => res.sendFile(path.join(PUBLIC_DIR, "absorb.html"))); // 吸収シューティング（単体HTML）
 
     // /beta: 実験用ルート。public/beta/ にあるファイルを優先し、なければ public/ にフォールバック
     const BETA_DIR = path.join(PUBLIC_DIR, "beta");
