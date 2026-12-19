@@ -144,3 +144,152 @@ canvas {
     font-size: 14px;
     color: #fc3;
 }
+
+/* ---- ふたりで協力（/play のメニューから開く画面）。ぜんぶ #coop の中だけに効く ---- */
+#coop {
+    position: fixed;
+    inset: 0;
+    z-index: 20; /* admin / score (10) より上 */
+    overflow: auto;
+    background: #090c18;
+    color: #eef;
+    font-family: system-ui, sans-serif;
+    display: grid;
+    place-items: center;
+}
+#coop[hidden],
+#coop .coop-hide {
+    display: none;
+}
+#coop * {
+    box-sizing: border-box;
+}
+#coop .coop-wrap {
+    width: min(100%, 1000px);
+    padding: 16px;
+}
+#coop .coop-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+#coop .coop-brand {
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    color: #8ee;
+}
+#coop .coop-brand small {
+    display: block;
+    font-size: 12px;
+    color: #9aa;
+    font-weight: 500;
+    letter-spacing: 0;
+}
+#coop h1 {
+    font-size: clamp(22px, 4vw, 38px);
+    margin: 10px 0 4px;
+}
+#coop .coop-lead {
+    color: #b9bfd2;
+    margin: 0 0 14px;
+}
+#coop .coop-game {
+    position: relative;
+    border: 1px solid #34405d;
+    border-radius: 14px;
+    overflow: hidden;
+    background: #11182b;
+    box-shadow: 0 16px 64px #0009;
+}
+#coop canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    cursor: default;
+    background: #11182b;
+}
+#coop .coop-panel {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: #080d19e8;
+    text-align: center;
+    padding: 20px;
+}
+#coop .coop-panel[hidden] {
+    display: none;
+}
+#coop .coop-card {
+    width: min(460px, 100%);
+    padding: 24px;
+    border: 1px solid #405071;
+    border-radius: 16px;
+    background: #141c30;
+}
+#coop .coop-card h2 {
+    margin: 0 0 8px;
+}
+#coop .coop-card p {
+    color: #c1c9da;
+}
+#coop .coop-row {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    flex-wrap: wrap;
+}
+#coop .coop-gap {
+    margin-top: 12px;
+}
+#coop input {
+    background: #0c1221;
+    border: 1px solid #53627f;
+    border-radius: 8px;
+    color: white;
+    padding: 12px;
+    min-width: 120px;
+    font-size: 16px;
+}
+#coop button {
+    border: 0;
+    border-radius: 9px;
+    padding: 12px 17px;
+    background: #7df0db;
+    color: #06231f;
+    font-weight: 800;
+    font-size: 15px;
+    cursor: pointer;
+}
+#coop button.secondary {
+    background: #283650;
+    color: #eaf;
+}
+#coop button:disabled {
+    opacity: 0.4;
+}
+#coop button.coop-link {
+    background: none;
+    padding: 6px 0;
+    color: #8ee;
+    font-size: 15px;
+}
+#coop .coop-hint {
+    font-size: 13px;
+    color: #9daac2;
+}
+#coop .coop-status {
+    min-height: 24px;
+    color: #ffe49c;
+}
+#coop .coop-bottom {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    align-items: center;
+    color: #9daac2;
+    font-size: 13px;
+    margin-top: 10px;
+}

@@ -9,30 +9,32 @@ shooting-iraira/
 ├─ public/            ブラウザに配信するゲーム本体
 │  ├─ index.html  style.css
 │  ├─ script.js  config.js  scoring.js  rl.js  rl-pretrained.js  ai.js  net.js  audio.js
+│  ├─ coop.js          ふたりで協力の画面（/play のメニューから開く）
 │  └─ audio/          BGM・効果音（bgm/ se/）
 ├─ site/              紹介ページ(Bootstrap)  /  で表示。css/ js/ img/(スクリーンショット)
 ├─ server/            ランキング・RL共有・観戦のサーバー（Node.js）
-│  └─ server.js  realtime.js  rlmodel.js
+│  └─ server.js  realtime.js  rlmodel.js  coop.js（協力の部屋）  payments.js（課金・今は停止中）
 ├─ data/              サーバーのローカル保存（DATABASE_URL なしのとき）
 │  └─ rl-model.json   （scores.json はここに作られる。Git管理外）
-├─ tools/             検証・訓練ツール（smoke-test / train-rl / pull-rl）
+├─ tools/             検証・訓練ツール（smoke-test / absorb-test / payments-test / train-rl / pull-rl）
+├─ archive/           今は配信していないもの（旧 /beta・超理不尽モード・購入画面）。archive/README.md 参照
 ├─ package.json  render.yaml
 └─ README.md
 ```
 
-**URL**: `/` が紹介ページ、`/play` がゲーム本体です。
+**URL**: `/` が紹介ページ、`/play` がゲーム本体です（協力プレイも `/play` の中）。`/beta` `/absorb` はなくなりました。
 
 `scoring.js` はブラウザとサーバーの両方が使います（サーバーは `../public/scoring.js` を読む）。
 
-## 協力レイド（`/coop`）
+## ふたりで協力（`/play` のモード選択「ふたりで協力」）
 
-タイトルページの「友達とボス討伐」から部屋を作り、招待リンクをSNSやメッセージで共有します。2人が参加すると出撃でき、ボスのHP・弾・プレイヤー位置はサーバーが管理します。WASD / 矢印キーまたは画面ドラッグで移動し、攻撃は自動です。倒れた仲間に近づくと救助できます。
+モード選択の「ふたりで協力」（または紹介ページの「友達とボス討伐」）から部屋を作り、招待リンクをSNSやメッセージで共有します。招待リンクは `/play?coop=1&room=XXXX`（昔の `/coop?room=XXXX` もここへ転送されます）。画面は `public/coop.js` が `index.html` の `#coop` を開くだけで、ゲーム本体とは独立しています（`Coop.open()` / `Coop.close()`）。2人が参加すると出撃でき、ボスのHP・弾・プレイヤー位置はサーバーが管理します。WASD / 矢印キーまたは画面ドラッグで移動し、攻撃は自動です。倒れた仲間に近づくと救助できます。
 
 部屋はメモリ上にあり、サーバー再起動で終了します。協力レイドもWebSocketの部屋状態をメモリに保持するため、RenderではWebSocket接続を同じインスタンスに送る構成が必要です。
 
 ## 戦闘システム（吸収・放出）― `/play` はこれで戦います
 
-`/absorb` の試作で作った戦闘システムを `/play`（`public/script.js` `public/config.js`）に組み込んであります。自機は弾を撃てません。
+吸収シューティングの試作で作った戦闘システムを `/play`（`public/script.js` `public/config.js`）に組み込んであります（試作の単体ページ `/absorb` は廃止）。自機は弾を撃てません。
 
 - **吸収**: **`Space` を押している間だけ**（画面左下寄りの「吸収」ボタンでも可）、水色の輪がついた弾が自機の近く（`ABSORB_RADIUS`）に入ると吸収されてストックに溜まる（最大 `ABSORB_MAX_STOCK`）。Space を押していないとき・ストック満タンのときは、水色の弾も普通に当たる。白い芯の弾（壁・追尾・分裂・大玉など）はいつでも吸えず、当たると被弾
 - **吸収ゲージ**: Space を押している間は減り（満タンから約3.3秒・`ABSORB_ENERGY_DRAIN`）、押していないと自動で溜まる。0 になると Space が使えなくなり、`ABSORB_ENERGY_UNLOCK`（3分の1）まで溜まるとまた使える。画面左下に表示（かすりゲージ・ストックと重ならない並び）
@@ -58,15 +60,6 @@ shooting-iraira/
 | × | 紫 | 偽のゲームオーバー → 終わったあと無敵 |
 
 玉の内部IDは `invert / heal / gag / swap（旧 double）/ back / fake`。絵は `script.js` の `drawOrbIcon()`。
-
-## 吸収シューティング（`/absorb`・試作）
-
-`public/absorb.html` の単体ファイル（`/absorb` で配信）。自機は弾を撃てず、敵の弾を吸収して撃ち返すだけで戦う。
-
-- 水色の弾は近づくと自動で吸収されストックに溜まる（最大60。満タンだと吸えない）。ピンクの弾は吸えず、当たると被弾（HP3）
-- Space長押し / 画面右下の「放出」で、溜めた弾を撃ち返す（雑魚・ボスへ軽く追尾）
-- 雑魚を全滅させるとボスのバリアが7秒消え、その間だけボスにダメージが入る。波ごとに雑魚が増える
-- ランキング・観戦・RLとはまだつながっていない。調整値は `AR`（吸収範囲）/ `MAXS`（最大ストック）/ ボスHP などを先頭付近で変更
 
 ## モード
 
@@ -128,8 +121,8 @@ shooting-iraira/
 ブラウザなしで、ゲーム本体をそのまま動かして検証・訓練できる（プレイヤー役は弾を避けるBot）。
 
 ```
-node tools/smoke-test.js            # 画面遷移を一通り動かして例外が出ないか確認（/beta は --beta）
-node tools/ultra-test.js --oracle   # 超理不尽モード(/beta)の全1000技を作って動かし、予告を見るボットに避けさせる
+node tools/smoke-test.js            # 画面遷移を一通り動かして例外が出ないか確認（協力メニューも含む）
+node archive/beta/tools/ultra-test.js --oracle   # （アーカイブ）超理不尽モードの全1000技を作って動かし、予告を見るボットに避けさせる
 node tools/train-rl.js base  5      # 比較用: 理不尽モード(固定順)のボスで被弾率を測る
 node tools/train-rl.js fresh 5      # 学習前のボス(ランダム)で測る
 node tools/train-rl.js eval  5      # rl-pretrained.js の状態で測る（学習はしない）
@@ -181,9 +174,11 @@ audio/
 
 Render の Web Service（`render.yaml`）。Build は `npm install`、Start は `npm start`（= `node server/server.js`）。
 
-## 超理不尽モードの購入（買い切り・/beta）
+## 課金（買い切り）― 今は停止中。サーバー側だけ残してある
 
-超理不尽モードは、買った人にだけ遊べる（Stripe Checkout の買い切り）。**鍵はサーバーが持つ**: 買っていない人には `ultra.js` / `ultra-data.js` が 403 で届かず、メニューには「🔒 超理不尽モード」が出て、押すと購入画面(`shop.js`)が開く。
+> 超理不尽モードの販売はやめ、ゲーム側の入口（`/beta`・購入画面）は `archive/` に移した。サーバーの課金（`server/payments.js`）は消していない。**付け直す手順は `archive/README.md`**。以下は仕組みの説明。
+
+（以前の超理不尽モードの例）買った人にだけ遊べる（Stripe Checkout の買い切り）。**鍵はサーバーが持つ**: 買っていない人には `ultra.js` / `ultra-data.js` が 403 で届かず、メニューには「🔒 超理不尽モード」が出て、押すと購入画面(`shop.js`)が開く。
 
 ```
 アカウント(server/payments.js) -> 購入する -> Stripe の決済画面 -> Stripe が Webhook で通知 -> 署名を検証して付与 -> ultra.js が届く
@@ -206,6 +201,7 @@ Render の Web Service（`render.yaml`）。Build は `npm install`、Start は 
 | `ADMIN_PASSWORD` | 課金管理API用。`shooting-iraira-admin-mode` を設定すると、上位管理画面から課金アイテムを付与できる |
 | `ULTRA_PRICE_JPY` | 価格（円）。商品テーブルを**最初に作るときだけ**使う。既定 500。あとの変更は下の管理API |
 | `ULTRA_FREE_FOR_TESTING=1` | 誰でも遊べる（開発用）。**本番に付けない** |
+| `PAYMENTS_RETURN_PATH` | Stripe の決済後に戻すサイト内のパス（既定 `/play`）。`?purchase=success` / `?purchase=cancel` が付く |
 | `PAYMENTS_DISABLED=1` | Stripe決済を停止し、超理不尽モードを全員に開放（デバッグ用）。Renderでは一時的に有効。課金を戻すときは削除または `0` にする |
 | `PAYMENTS_MEMORY=1` | DBなしで課金を試す（開発用。再起動で消える） |
 
@@ -231,7 +227,7 @@ Render の Web Service（`render.yaml`）。Build は `npm install`、Start は 
 5. 本番キーに替えるときは、キーと Webhook の `whsec_` の**両方**を本番のものにする。
 
 ### 管理画面
-`Shift+@` で開きます。`mint` は無敵・攻撃倍率のみ、`shooting-iraira-admin-mode` はそれに加えて体力調整、スコアボード、AI学習、課金アイテム付与（beta）を使えます。課金アイテム付与にはサーバーの `ADMIN_PASSWORD` を `shooting-iraira-admin-mode` に設定してください。
+`Shift+@` で開きます。`mint` は無敵・攻撃倍率のみ、`shooting-iraira-admin-mode` はそれに加えて体力調整、スコアボード、AI学習、課金アイテム付与を使えます。課金アイテム付与にはサーバーの `ADMIN_PASSWORD` を `shooting-iraira-admin-mode` に設定してください。
 
 ### 管理API（課金管理は `ADMIN_PASSWORD` を設定したときだけ。パスワードはリクエストの本文に入れる）
 価格は100円以上にしてください。Stripeアカウントの決済通貨がUSDの場合、50円では換算後にStripeの最低額を下回ることがあります。
@@ -244,7 +240,7 @@ POST /api/admin/item   { "password": "...", "itemId": "ultra_mode", "active": fa
 ### 本番に出す前に（お金が動くので、飛ばさない）
 - [ ] **DBのバックアップ**（Render の PostgreSQL）。起動時に `game_users` `game_sessions` `game_items` `game_purchases` `game_entitlements` `stripe_events` を作る（既存の表には触らない）
 - [ ] PostgreSQL 用のSQLは、このリポジトリのテストでは動かせていない。**テスト用のDBで一度起動して**、購入→付与→返金まで通すこと
-- [ ] 利用規約・プライバシーポリシー・**特定商取引法に基づく表示**を用意して、`shop.js` の `LEGAL_LINKS` にリンクを書く（販売者の名称・所在地・連絡先は本人でないと書けない）
+- [ ] 利用規約・プライバシーポリシー・**特定商取引法に基づく表示**を用意して、`archive/beta/shop.js` の `LEGAL_LINKS` にリンクを書く（販売者の名称・所在地・連絡先は本人でないと書けない）
 - [ ] リポジトリを **非公開**にする（GitHub が公開だと `ultra.js` のソースが誰でも読める。サーバーの鍵はファイルの配信を止めるだけ）
 - [ ] 価格を決める（今は仮の500円）
 - [ ] Stripe の本番アカウントの審査・利用条件の確認
@@ -252,4 +248,4 @@ POST /api/admin/item   { "password": "...", "itemId": "ultra_mode", "active": fa
 ### 作りの制約（変えるときの注意）
 - アカウントは「ユーザー名 + パスワード」だけ（メールなし）。パスワードを忘れると復旧できない。メールを取るなら、パスワード再設定を作る必要がある。
 - 付与する処理は `server/payments.js` の `completeCheckout`（DBトランザクション）だけ。ほかの場所で付与を足さない。
-- 確認するコマンド: `node tools/payments-test.js`（サーバー側）/ `node tools/smoke-test.js --beta` / `--locked`（未購入のメニュー）
+- 確認するコマンド: `node tools/payments-test.js`（サーバー側）/ （購入画面を付け直したら、メニューの鍵つき項目のテストも足す）

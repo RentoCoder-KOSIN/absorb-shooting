@@ -7,7 +7,7 @@
             content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"
         />
         <style>
-            /* beta: admin panel list for deleting one ranking record (kept here so that /play's style.css stays as it is) */
+            /* admin panel list for deleting one ranking record */
             .admin-box {
                 max-height: 92vh;
                 overflow-y: auto;
@@ -86,6 +86,7 @@
         <script src="/net.js" defer></script>
         <script src="/audio.js" defer></script>
         <script src="/ai.js" defer></script>
+        <script src="/coop.js" defer></script>
         <script src="/script.js" defer></script>
     </head>
     <body>
@@ -160,6 +161,45 @@
                 <p id="score-msg"></p>
                 <button id="score-ok">登録</button>
                 <button class="sub" id="score-skip">登録しない</button>
+            </div>
+        </div>
+
+        <!-- ふたりで協力: メニューの「ふたりで協力」から開く画面（coop.js）。招待リンク /play?coop=1&room=XXXX でも開く -->
+        <div id="coop" hidden role="dialog" aria-modal="true" aria-label="ふたりで協力">
+            <div class="coop-wrap">
+                <div class="coop-top">
+                    <button id="coop-back" class="coop-link" type="button">← メニューへ戻る</button>
+                    <div class="coop-brand">IRaira RAID<small>2 PLAYERS • ONE BOSS</small></div>
+                </div>
+                <h1>ふたりで、理不尽を倒せ。</h1>
+                <p class="coop-lead">リンクを友達に送って同じボスへ。倒れた仲間に近づけば救助できる。</p>
+                <div class="coop-game">
+                    <canvas id="coop-canvas" width="960" height="540" aria-label="協力ボス戦"></canvas>
+                    <section id="coop-lobby" class="coop-panel">
+                        <div class="coop-card">
+                            <h2 id="coop-panelTitle">友達とチームを作ろう</h2>
+                            <p id="coop-panelText">部屋を作ってリンクを共有。ふたりそろったら出撃！</p>
+                            <div class="coop-row">
+                                <input id="coop-name" maxlength="12" placeholder="プレイヤー名" aria-label="プレイヤー名" />
+                                <input id="coop-roomCode" maxlength="6" placeholder="部屋コード" aria-label="部屋コード" />
+                            </div>
+                            <div class="coop-row coop-gap">
+                                <button id="coop-create" type="button">部屋を作る</button>
+                                <button id="coop-join" type="button" class="secondary">コードで参加</button>
+                            </div>
+                            <div id="coop-inviteRow" class="coop-row coop-gap coop-hide">
+                                <button id="coop-share" type="button">招待リンクを共有</button>
+                                <button id="coop-start" type="button" class="secondary" disabled>出撃</button>
+                            </div>
+                            <p id="coop-status" class="coop-status"></p>
+                            <p class="coop-hint">移動: WASD / 矢印キー / 画面をドラッグ　攻撃は自動</p>
+                        </div>
+                    </section>
+                </div>
+                <div class="coop-bottom">
+                    <span>スマホでもPCでも遊べます</span>
+                    <span>ふたりでボスを倒して、スクショを投稿しよう</span>
+                </div>
             </div>
         </div>
     </body>

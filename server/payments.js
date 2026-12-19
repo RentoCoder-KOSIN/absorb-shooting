@@ -432,6 +432,8 @@ function createPayments({ store, env = process.env, fetchImpl = globalThis.fetch
     const stripeKey = env.STRIPE_SECRET_KEY,
         webhookSecret = env.STRIPE_WEBHOOK_SECRET;
     const baseUrl = String(env.PUBLIC_BASE_URL || "").replace(/\/+$/, "");
+    // Stripe の決済後に戻すページ（サイト内のパスだけ。環境変数 PAYMENTS_RETURN_PATH で変えられる。既定は /play）
+    const returnPath = /^\/(?!\/)[A-Za-z0-9\-._~\/]*$/.test(env.PAYMENTS_RETURN_PATH || "") ? env.PAYMENTS_RETURN_PATH : "/play";
     // payments are on only when everything they need is there (and, in production, a database that keeps the data)
     // A memory store loses everything on a restart: with a LIVE key a customer could pay and lose the item. Never allow that.
     const memoryWithLiveKey = !!store && store.kind === "memory" && /^(sk|rk)_live_/.test(stripeKey || "");
@@ -618,8 +620,8 @@ function createPayments({ store, env = process.env, fetchImpl = globalThis.fetch
             const form = {
                 mode: "payment",
                 locale: "ja",
-                success_url: baseUrl + "/beta?purchase=success",
-                cancel_url: baseUrl + "/beta?purchase=cancel",
+                success_url: baseUrl + returnPath + "?purchase=success",
+                cancel_url: baseUrl + returnPath + "?purchase=cancel",
                 client_reference_id: user.id,
                 "metadata[purchase_id]": purchaseId,
                 "metadata[item_id]": item.id,

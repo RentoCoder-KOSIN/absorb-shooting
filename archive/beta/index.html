@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="ja">
+    <head>
+        <meta charset="utf-8" />
+        <meta
+            name="viewport"
+            content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"
+        />
+        <style>
+            /* beta: admin panel list for deleting one ranking record (kept here so that /play's style.css stays as it is) */
+            .admin-box {
+                max-height: 92vh;
+                overflow-y: auto;
+            }
+            #admin-del {
+                margin-top: 14px;
+                padding-top: 12px;
+                border-top: 1px solid #334;
+            }
+            #admin-del .del-head {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+            }
+            #admin-del select {
+                padding: 4px 6px;
+                font-size: 14px;
+                color: #fff;
+                background: #0b0b14;
+                border: 1px solid #556;
+                border-radius: 4px;
+            }
+            #admin-del-list {
+                margin: 8px 0 0;
+                padding: 0;
+                list-style: none;
+                font-size: 13px;
+            }
+            #admin-del-list li {
+                display: flex;
+                align-items: center;
+                gap: 6px;
+                padding: 4px 0;
+                border-bottom: 1px solid #223;
+            }
+            #admin-del-list .rk {
+                width: 1.6em;
+                color: #889;
+                text-align: right;
+            }
+            #admin-del-list .nm {
+                flex: 1;
+                min-width: 0;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+            #admin-del-list .sc {
+                color: #fc3;
+            }
+            .admin-box #admin-del-list button {
+                margin: 0;
+                padding: 3px 8px;
+                font-size: 12px;
+                color: #fff;
+                background: #c33;
+            }
+            #admin-del-list .empty {
+                color: #889;
+                border: 0;
+            }
+            #admin-del-msg {
+                min-height: 1.2em;
+                margin: 8px 0 0;
+                font-size: 13px;
+                color: #f77;
+            }
+        </style>
+        <title>世界一むずかしいゲームを作ろうとしたら理不尽なゲームができた</title>
+        <link rel="stylesheet" href="/beta/style.css" />
+        <script src="/beta/scoring.js" defer></script>
+        <script src="/beta/config.js" defer></script>
+        <script src="/beta/rl-pretrained.js" defer></script>
+        <script src="/beta/rl.js" defer></script>
+        <script src="/beta/net.js" defer></script>
+        <script src="/beta/audio.js" defer></script>
+        <script src="/beta/ai.js" defer></script>
+        <script src="/beta/shop.js" defer></script>
+        <script src="/beta/ultra-data.js" defer></script>
+        <script src="/beta/ultra.js" defer></script>
+        <script src="/beta/script.js" defer></script>
+    </head>
+    <body>
+        <!-- The game is drawn here by script.js -->
+        <canvas id="c" width="480" height="640"></canvas>
+
+        <!-- Admin overlay (Shift+@ to open). Styles are in style.css -->
+        <div id="admin" hidden>
+            <div
+                class="admin-box"
+                role="dialog"
+                aria-modal="true"
+                aria-label="admin"
+            >
+                <div id="admin-login">
+                    <h2>ADMIN</h2>
+                    <input
+                        id="admin-pass"
+                        type="password"
+                        autocomplete="off"
+                        placeholder="password"
+                    />
+                    <p id="admin-msg"></p>
+                    <button id="admin-ok">ログイン</button>
+                    <button class="sub" data-close>閉じる</button>
+                </div>
+                <div id="admin-panel" hidden>
+                    <h2>ADMIN PANEL</h2>
+                    <label
+                        ><input type="checkbox" id="admin-inv" />
+                        無敵モード</label
+                    >
+                    <label class="range">
+                        <span>攻撃力 ×<b id="admin-atk-val">1</b></span>
+                        <input type="range" id="admin-atk" min="1" max="20" step="1" value="1" />
+                    </label>
+                    <label class="range full-admin-only" hidden>
+                        <span>体力 <b id="admin-hp-val">10</b></span>
+                        <input type="range" id="admin-hp" min="1" max="50" step="1" value="10" />
+                    </label>
+                    <div id="admin-grant" class="full-admin-only" hidden>
+                        <b>課金アイテムを付与</b>
+                        <input id="admin-grant-user" type="text" autocomplete="off" placeholder="ユーザー名" />
+                        <button id="admin-grant-button">超理不尽モードを解除</button>
+                        <p id="admin-grant-msg"></p>
+                    </div>
+                    <!-- delete ONE record of the ranking (the list is loaded from the server) -->
+                    <div id="admin-del" class="full-admin-only" hidden>
+                        <div class="del-head">
+                            <b>スコアを1件ずつ削除</b>
+                            <select id="admin-del-mode">
+                                <option value="hard">理不尽</option>
+                                <option value="normal">通常</option>
+                            </select>
+                        </div>
+                        <ol id="admin-del-list"></ol>
+                        <p id="admin-del-msg"></p>
+                    </div>
+                    <button id="admin-reset" class="danger full-admin-only" hidden>
+                        全スコアボードをリセット
+                    </button>
+                    <p id="admin-reset-msg" class="full-admin-only" hidden></p>
+                    <button id="admin-rl-reset" class="danger full-admin-only" hidden>
+                        ボスAI(RLモード)の学習をリセット
+                    </button>
+                    <p id="admin-rl-msg" class="full-admin-only" hidden></p>
+                    <button class="sub" data-close>閉じる (Esc)</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Name entry after a run (opened by script.js). Styles are in style.css -->
+        <div id="score" hidden>
+            <div class="admin-box" role="dialog" aria-modal="true" aria-label="score">
+                <h2>記録を登録</h2>
+                <p id="score-result"></p>
+                <input id="score-name" type="text" autocomplete="off" placeholder="なまえ" />
+                <p id="score-msg"></p>
+                <button id="score-ok">登録</button>
+                <button class="sub" id="score-skip">登録しない</button>
+            </div>
+        </div>
+    </body>
+</html>

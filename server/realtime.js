@@ -24,7 +24,7 @@ const MSG_LIMIT = 60; // messages per second per connection (a player sends ~20 
 const STALE_MS = 10000; // a player without snaps for this long is not "playing" any more
 const LIST_MAX = 20;
 const MODE_IDS = ["hard", "normal", "rl"];
-// spectator buttons (/beta): only these kinds, only one per spectator every 8 s, and the same player is
+// spectator buttons (/play): only these kinds, only one per spectator every 8 s, and the same player is
 // never disturbed more than once per 2.5 s however many people are watching. The taunt text is NOT sent:
 // "i" is just the index of a line the player's own game already has.
 const MEDDLE_KINDS = new Set(["fake", "dark", "taunt"]);

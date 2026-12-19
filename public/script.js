@@ -37,7 +37,7 @@ const BTN_FAKE_RESTART = { x: 170, y: 340, w: 140, h: 60 }; // x follows the scr
 const BTN_GAG_DONE = { x: 150, y: 420, w: 180, h: 60 }; // x follows the screen center
 // the two buttons of a confirmation: side 0 = left, 1 = right (x follows the screen center)
 const gagBtn = (side) => ({ x: CX - 150 + side * 160, y: 420, w: 140, h: 60 });
-const MODE_BTN = { x: 90, y: 215, w: 300, h: 74, gap: 12 }; // mode select buttons (x follows the screen center)
+const MODE_BTN = { x: 90, y: 196, w: 300, h: 62, gap: 10 }; // mode select buttons (x follows the screen center)
 const modeBack = () => ({ x: 20, y: H - 46, w: 110, h: 30 }); // on the mode select screen (bottom left)
 // spectating buttons (x follows the screen center)
 const watchBtn = () => ({ x: CX - 70, y: 588, w: 140, h: 30 }); // on the title screen
@@ -138,8 +138,15 @@ const MODE_MENU = [
         desc: "形態を選んで練習（記録なし）",
         color: "#6d6",
     },
+    {
+        id: "coop",
+        label: "ふたりで協力",
+        desc: "友達とリンクで合流して、ふたりでボス討伐",
+        color: "#7df0db",
+    },
 ];
 const PRACTICE_IDX = MODES.length;
+const COOP_IDX = MODES.length + 1; // ふたりで協力: coop.js の画面を開く（ゲーム本体の状態は変えない）
 
 // practice screens (all x positions follow the screen center)
 // The practice screen has the real modes + the practice-only いろんな攻撃 category (VARIETY_MODE in config.js)
@@ -179,6 +186,10 @@ function chooseMode(i) {
     modeIdx = i;
     if (i === PRACTICE_IDX) {
         state = S.PRACT; // practice: pick the mode and the form first
+        return;
+    }
+    if (i === COOP_IDX) {
+        if (!aiPlay && window.Coop) window.Coop.open(); // AIは協力プレイを遊べない / coop.js が無ければ何もしない
         return;
     }
     gameMode = MODES[i];
@@ -1051,6 +1062,7 @@ function onOtherKey(e) {
 }
 
 window.addEventListener("keydown", (e) => {
+    if (window.Coop && window.Coop.isOpen()) return; // 協力画面(coop.js)が開いている間は、キーはそちらのもの
     if (scoreOpen) {
         if (e.key === "Escape") closeScore();
         return; // keys belong to the name entry while it is open
@@ -1158,6 +1170,9 @@ window.addEventListener("keydown", (e) => {
         advance();
         e.preventDefault();
     }
+});
+window.addEventListener("coop:close", () => {
+    state = S.MODE; // 協力画面を閉じたら、モード選択に戻る
 });
 window.addEventListener("keyup", (e) => {
     keys[e.key.toLowerCase()] = false;
@@ -3475,7 +3490,7 @@ function drawOverlay() {
             break;
         case S.MODE:
             fillScreen("#10101c");
-            drawText(aiPlay ? "AIが遊ぶモードを選んでください" : "モードを選んでください", CX, 190, aiPlay ? 24 : 28, aiPlay ? "#8cf" : "#fff");
+            drawText(aiPlay ? "AIが遊ぶモードを選んでください" : "モードを選んでください", CX, 160, aiPlay ? 24 : 28, aiPlay ? "#8cf" : "#fff");
             MODE_MENU.forEach((m, i) => {
                 const b = modeBtn(i);
                 const sel = i === modeIdx;
@@ -3484,8 +3499,8 @@ function drawOverlay() {
                 ctx.strokeStyle = m.color;
                 ctx.lineWidth = 3;
                 ctx.strokeRect(b.x, b.y, b.w, b.h);
-                drawText(m.label, CX, b.y + 34, 26, sel ? "#000" : "#fff");
-                drawText(m.desc, CX, b.y + 62, 14, sel ? "#112" : "#aab");
+                drawText(m.label, CX, b.y + 29, 24, sel ? "#000" : "#fff");
+                drawText(m.desc, CX, b.y + 51, 13, sel ? "#112" : "#aab");
             });
             drawText(
                 "W/S・矢印で選択、Enter か タップで決定",
@@ -3501,6 +3516,14 @@ function drawOverlay() {
                     590,
                     12,
                     AI_BOSS_LEARNS ? "#fc3" : "#8cf",
+                );
+            else if (modeIdx === COOP_IDX)
+                drawText(
+                    aiPlay ? "※AIは協力プレイを遊べません" : "※協力プレイはランキングに登録されません",
+                    CX,
+                    590,
+                    12,
+                    "#fc3",
                 );
             else if (modeIdx === PRACTICE_IDX)
                 drawText(

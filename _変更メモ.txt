@@ -1,0 +1,13 @@
+【このzipの使い方】プロジェクトのルートに上書き展開してください。
+
+【手作業で削除するもの】(zipでは削除を表せないため)
+  public/absorb.html            ... 吸収シューティング単体ページ（廃止）
+  public/beta/                  ... フォルダごと（中身は archive/beta/ へ移動済み）
+  tools/ultra-test.js           ... archive/beta/tools/ へ移動済み
+  tools/ultra-oracle.js         ... archive/beta/tools/ へ移動済み
+
+【追加】 archive/  （README.md と beta/ 一式）
+【変更】 public/{index.html,script.js,style.css,coop.js}  server/{server.js,payments.js,realtime.js}
+         site/index.html  tools/{smoke-test,absorb-test,payments-test}.js  README.md  CLAUDE.md
+
+このメモ自体はプロジェクトに入れなくてOKです。

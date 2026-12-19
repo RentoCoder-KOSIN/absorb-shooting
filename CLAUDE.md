@@ -8,10 +8,8 @@
 ## 1. プロジェクト概要
 
 - 弾幕シューティング（Canvas + 素のJS）。サーバーは Express（`server/server.js`）、ランキングは PostgreSQL。
-- `public/` = **/play**（本番）、`public/beta/` = **/beta**（実験用）。
-  - `/beta` は `public/beta/` にあるファイルを優先し、無ければ `public/` にフォールバックする（`server/server.js`）。
-  - 今 `beta/` に実体があるのは `index.html` `script.js` `config.js` `scoring.js` と、超理不尽モードの `ultra.js` `ultra-data.js`（買った人にだけサーバーが配る）と、購入画面の `shop.js`
-    （読み込み順は `config.js` → `ultra-data.js` → `ultra.js` → `script.js`。`script.js` が起動時に `MODES` を検査するため）。
+- `public/` = **/play**（本番）。協力プレイ（`coop.js`）もここのメニューから開く。`/beta` と `/absorb` は廃止した。
+- `archive/` = 今は配信していないもの（旧 /beta・超理不尽モード・購入画面）。**配信されない**。中身と使い方は `archive/README.md`。
 - 読み込み順は `config.js` → `script.js`。`config.js` の中で `script.js` 側の変数（`CX` `boss` `player` など）を
   **定義時に**読むと ReferenceError になる。読むのは `run(t)` や geom のような**呼ばれた時**だけにする。
 
@@ -19,7 +17,7 @@
 
 ```
 1. 目的を1文で書く（何ができれば終わりか）
-2. 変更範囲を決める（/play か /beta か、どのファイルか）
+2. 変更範囲を決める（どのファイルか。アーカイブは触らない）
 3. 最小の変更を1つだけ入れる
 4. 検証コマンドを走らせる（§4）
 5. 結果を見て、OK なら次へ / NG なら原因を1行で書いて修正（最大3回まで）
@@ -47,13 +45,12 @@
 
 | 目的 | コマンド |
 | --- | --- |
-| 構文チェック | `node --check public/script.js` / `node --check public/config.js` / beta も同様 |
-| 画面遷移で例外が出ないか | `node tools/smoke-test.js`（/beta は `--beta`） |
-| 超理不尽モードの全1000技（例外・予告0.7秒・数の上限） | `node tools/ultra-test.js` |
+| 構文チェック | `node --check public/script.js` / `node --check public/config.js` |
+| 画面遷移で例外が出ないか | `node tools/smoke-test.js`（協力メニューも含む） |
+| （アーカイブ）超理不尽モードの全1000技 | `node archive/beta/tools/ultra-test.js` |
 | 吸収・放出・バリア・雑魚の波（/play の戦闘システム） | `node tools/absorb-test.js` |
 | 課金（アカウント・Webhook・返金・鍵）のサーバー側 | `node tools/payments-test.js` |
-| 未購入のメニュー（鍵つき項目→購入画面） | `node tools/smoke-test.js --locked` |
-| 同・予告を見て動くボットで避けられるか | `node tools/ultra-test.js --oracle --form 3`（全形態で約45分。`--range 700-720` `--only 701` も可） |
+| 同・予告を見て動くボットで避けられるか | `node archive/beta/tools/ultra-test.js --oracle --form 3`（全形態で約45分。`--range 700-720` `--only 701` も可） |
 | サーバー起動確認 | `npm start`（`node server/server.js`） |
 | ボスの強さ（被弾率）の比較 | `node tools/train-rl.js base 5` / `eval 5` |
 
@@ -62,12 +59,11 @@
 - 攻撃パターンの発生順・タイミングは、ダミー関数を用意して Node で `run(t)` を回し、
   「何フレーム目に何が出たか」を出力して確かめられる（`attackTimeline` はこれで検証済み）。
 
-## 5. /play と /beta の扱い
+## 5. /play とアーカイブの扱い
 
-- **新しい挑戦は /beta で先に試す**。/play には、動作を確認した変更だけを持っていく。
-- /beta から /play に持っていくときは、まず両ファイルの差分を出して、**何が違うか一覧にしてから**選ぶ。
-  - 例: 第4形態に関する差分（HP、ダメージ、ビーム表示）は持っていかない、など。
-  - /play にだけある機能（例: ビームの `follow`）を、/beta の古いコードで上書きして消さない。
+- 変更は `public/`（/play）に直接入れる。**検証コマンド（§4）を通した変更だけ**を入れる。
+- `archive/beta/` は古い版（吸収システム導入前）。**そのまま /play に混ぜない**。使うときは、先に両ファイルの差分を出して、何が違うか一覧にしてから選ぶ。
+  - /play にだけある機能（吸収・放出・雑魚とバリア・ビームの `follow` など）を、アーカイブの古いコードで上書きして消さない。
 - 持っていく変更と持っていかない変更は、報告に分けて書く。
 
 ## 6. 詰まったとき・失敗したとき
@@ -106,8 +102,8 @@
 - 変更ファイルが1つだけなら、zip にせず該当箇所の差分だけを示す。複数なら、変更したファイルだけを zip にまとめる（変更していないファイルは入れない）。
 - README.md の全文表示は不要。
 
-## 課金（超理不尽モード）で守ること
-- **お金が絡む。** `server/payments.js` `shop.js` `server/server.js` の課金まわりを変えるときは、必ず `node tools/payments-test.js` を通す。
+## 課金で守ること（今は停止中。サーバー側だけ残してある。付け直しは `archive/README.md`）
+- **お金が絡む。** `server/payments.js` `archive/beta/shop.js` `server/server.js` の課金まわりを変えるときは、必ず `node tools/payments-test.js` を通す。
 - アイテムの付与は、署名検証済みの Stripe Webhook（`completeCheckout`）だけ。ブラウザの戻りURLや、クライアントが送る金額・商品IDで付与や価格を決めない。
 - 購入履歴（`game_purchases` `stripe_events`）は **削除しない**。返金は状態を変える。
 - Stripe の鍵・`whsec_`・`ADMIN_PASSWORD` を、コード・ログ・コミットに書かない。`ULTRA_FREE_FOR_TESTING` を本番に設定しない。

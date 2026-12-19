@@ -212,7 +212,7 @@ const gateStatus = async (t, cookie) => {
         ok("checkout: the amount is the server's 500 yen, whatever the browser sent", form && form["line_items[0][price_data][unit_amount]"] === "500" && form["line_items[0][price_data][currency]"] === "jpy");
         ok("checkout: the user and the purchase travel with the session", form["client_reference_id"] === "1" && form["metadata[purchase_id]"] === "1" && form["metadata[item_id]"] === "ultra_mode");
         ok("checkout: the secret key is only in the Authorization header of the call to Stripe", t.stripe.calls[0].auth === "Bearer sk_test_x" && !JSON.stringify(r.body).includes("sk_test"));
-        ok("checkout: return urls come from PUBLIC_BASE_URL, not from the request", form.success_url === "https://game.example/beta?purchase=success" && form.cancel_url === "https://game.example/beta?purchase=cancel");
+        ok("checkout: return urls come from PUBLIC_BASE_URL, not from the request", form.success_url === "https://game.example/play?purchase=success" && form.cancel_url === "https://game.example/play?purchase=cancel");
         ok("checkout: before the webhook nothing is owned", (await call(t.routes, "GET", "/api/items/mine", { cookie: u.cookie })).body.owned.length === 0 && (await gateStatus(t, u.cookie)) === 403);
     }
     /* ---- webhook: the happy path and everything that must not grant ---- */

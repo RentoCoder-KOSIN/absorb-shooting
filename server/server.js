@@ -369,6 +369,7 @@ function createApp(store, rl, payments) {
         "net.js",
         "audio.js",
         "ai.js",
+        "coop.js", // ふたりで協力（/play のメニューから開く画面）
     ];
     app.get("/", (req, res) => res.sendFile(path.join(SITE_DIR, "index.html"))); // 紹介ページ
     app.get("/legal/:page", (req, res, next) => {
@@ -382,39 +383,11 @@ function createApp(store, rl, payments) {
     app.get("/play", (req, res) =>
         res.sendFile(path.join(PUBLIC_DIR, "index.html")),
     ); // ゲーム本体
-    app.get("/coop", (req, res) => res.sendFile(path.join(PUBLIC_DIR, "coop.html")));
-    app.get("/coop.js", (req, res) => res.sendFile(path.join(PUBLIC_DIR, "coop.js")));
-    app.get("/absorb", (req, res) => res.sendFile(path.join(PUBLIC_DIR, "absorb.html"))); // 吸収シューティング（単体HTML）
-
-    // /beta: 実験用ルート。public/beta/ にあるファイルを優先し、なければ public/ にフォールバック
-    const BETA_DIR = path.join(PUBLIC_DIR, "beta");
-    app.use((req, res, next) =>
-        req.path === "/beta/" ? res.redirect(301, "/beta") : next(),
-    );
-    app.get("/beta", (req, res) =>
-        res.sendFile(path.join(BETA_DIR, "index.html")),
-    ); // betaゲーム本体
-    // /beta でしか配信しないファイル（超理不尽モード）。/play の FILES には入れない
-    const BETA_ONLY_FILES = ["shop.js"]; // 誰にでも配る（ショップ画面）
-    // 買った人にだけ配るファイル（超理不尽モード）。買っていなければ 403。課金機能が無効なら常に 403（鍵はサーバーが持つ）
-    const BETA_LOCKED_FILES = { "ultra.js": "ultra_mode", "ultra-data.js": "ultra_mode" };
-    const lockedGate = (itemId) =>
-        payments ? payments.gate(itemId) : (req, res) => res.status(403).type("text/plain").send("locked");
-    for (const [f, itemId] of Object.entries(BETA_LOCKED_FILES))
-        app.get("/beta/" + f, lockedGate(itemId), (req, res) =>
-            res.sendFile(path.join(BETA_DIR, f)),
-        );
-    // /beta/〇〇.js , /beta/style.css: beta/ にあればそちら、なければ public/ にフォールバック
-    for (const f of [...FILES, ...BETA_ONLY_FILES, "style.css"]) {
-        app.get("/beta/" + f, (req, res) => {
-            const betaFile = path.join(BETA_DIR, f);
-            if (fs.existsSync(betaFile)) {
-                res.sendFile(betaFile);
-            } else {
-                res.sendFile(path.join(PUBLIC_DIR, f));
-            }
-        });
-    }
+    // ふたりで協力は /play のメニューの中に組み込んだ。昔の招待リンク /coop?room=XXXX は /play へ回す
+    app.get("/coop", (req, res) => {
+        const room = typeof req.query.room === "string" && /^[A-Za-z0-9]{1,8}$/.test(req.query.room) ? req.query.room : "";
+        res.redirect(301, "/play?coop=1" + (room ? "&room=" + room : ""));
+    });
 
     app.use(
         "/site",
@@ -601,7 +574,7 @@ async function initPayments(store) {
         else if (process.env.PAYMENTS_MEMORY === "1") {
             payStore = createMemoryPaymentsStore(process.env); // local development only: nothing is saved
             console.warn("[payments] PAYMENTS_MEMORY=1: accounts and purchases live in memory only");
-        } else console.warn("[payments] no PostgreSQL: the shop is off and 超理不尽モード stays locked");
+        } else console.warn("[payments] no PostgreSQL: the shop is off");
     } catch (err) {
         console.error("[payments] could not prepare the shop tables, the shop is OFF:", err.message);
     }

@@ -7,11 +7,7 @@ const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
 const ROOT = path.join(__dirname, "..", "public");
-// node tools/smoke-test.js --beta : test /beta (files in public/beta/ first, the rest from public/ - like the server)
-const BETA = process.argv.includes("--beta") || process.argv.includes("--locked");
-// --locked: the player has not bought 超理不尽モード (the server does not send ultra.js): the menu shows a locked entry that opens the shop
-const LOCKED = process.argv.includes("--locked");
-const fileOf = (f) => (BETA && fs.existsSync(path.join(ROOT, "beta", f)) ? path.join(ROOT, "beta", f) : path.join(ROOT, f));
+const fileOf = (f) => path.join(ROOT, f);
 
 function dummy() {
     const store = {};
@@ -45,7 +41,7 @@ const sandbox = {
 sandbox.window = sandbox;
 sandbox.self = sandbox;
 const ctx = vm.createContext(sandbox);
-// every script that index.html loads must be one the server hands out (server.js has a list: FILES / BETA_ONLY_FILES).
+// every script that index.html loads must be one the server hands out (server.js has a list: FILES).
 // A file that is missing from the list is a 404 in the browser, and nothing here would notice.
 {
     const server = fs.readFileSync(path.join(__dirname, "..", "server", "server.js"), "utf8");
@@ -53,10 +49,8 @@ const ctx = vm.createContext(sandbox);
         const m = server.match(new RegExp("const " + name + " = \\[([^\\]]*)\\]"));
         return m ? [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]) : [];
     };
-    // BETA_LOCKED_FILES = { "ultra.js": "ultra_mode", ... } (only buyers get them, but they are served)
-    const lockedFiles = (server.match(/const BETA_LOCKED_FILES = \{([^}]*)\}/)?.[1].match(/"([^"]+)"\s*:/g) || []).map((s) => s.replace(/[":\s]/g, ""));
-    const served = { "/play": new Set(listOf("FILES")), "/beta": new Set([...listOf("FILES"), ...listOf("BETA_ONLY_FILES"), ...lockedFiles]) };
-    for (const [route, file] of [["/play", "index.html"], ["/beta", path.join("beta", "index.html")]]) {
+    const served = { "/play": new Set(listOf("FILES")) };
+    for (const [route, file] of [["/play", "index.html"]]) {
         const html = fs.readFileSync(path.join(ROOT, file), "utf8");
         const scripts = [...html.matchAll(/<script[^>]*\ssrc="([^"]+)"/g)].map((m) => path.basename(m[1]));
         const missing = scripts.filter((f) => !served[route].has(f));
@@ -64,9 +58,7 @@ const ctx = vm.createContext(sandbox);
         if (missing.length) process.exitCode = 1;
     }
 }
-vm.runInContext("var __BETA = " + BETA + "; var __LOCKED = " + LOCKED + ";", ctx);
-if (LOCKED) vm.runInContext("var Shop = { opened: 0, open() { this.opened++; } };", ctx); // shop.js needs a real page: a stand-in
-const FILES = ["scoring.js", "config.js", "rl-pretrained.js", "rl.js", "net.js", "audio.js", "ai.js", ...(BETA && !LOCKED ? ["ultra-data.js", "ultra.js"] : []), "script.js"];
+const FILES = ["scoring.js", "config.js", "rl-pretrained.js", "rl.js", "net.js", "audio.js", "ai.js", "script.js"];
 for (const f of FILES) vm.runInContext(fs.readFileSync(fileOf(f), "utf8"), ctx, { filename: f });
 
 const t = vm.runInContext(`(function () {
