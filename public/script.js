@@ -80,6 +80,8 @@ let absorbBtnId = -1; // 吸収ボタンを押している指（pointerId）
 let absEnergy = 0; // 吸収ゲージ（0 .. ABSORB_ENERGY_MAX）。Space を押している間だけ減る
 let absLocked = false; // true: ゲージが空になって Space が使えない（ABSORB_ENERGY_UNLOCK まで戻ると解除）
 let absorbing = false; // このフレーム、吸収が働いているか（水色の弾を吸えるのは true の間だけ）
+let wasFull = false; // 前のフレームにストックが満タンだったか（満タンになった瞬間に「奥義 READY」を出す）
+let ultFlash = 0; // 奥義を撃った直後の画面フラッシュ（残りフレーム）
 let hazards = []; // blast markers of the いろんな攻撃 patterns: { x, y, r, delay, life, age, done, burst } (see hazard())
 let gameMode = MODES[0]; // the chosen mode (see MODES in config.js)
 let modeIdx = 0; // highlighted entry on the mode select screen
@@ -1720,6 +1722,8 @@ function absorbReset() {
     absEnergy = ABSORB_ENERGY_MAX;
     absLocked = false;
     absorbing = false;
+    wasFull = false;
+    ultFlash = 0;
     absorbNewForm();
 }
 // 形態が変わるとき（最初・ボス撃破・黄玉の寄り道）: 雑魚の波を最初からにする。ストックは持ち越す
@@ -1742,7 +1746,7 @@ function spawnWave() {
     }
     if (absHint) {
         absHint = false;
-        absMsg = { text: "Space長押しで水色の弾を吸収 → Enter長押しで撃ち返せ", t: 260 };
+        absMsg = { text: "Space: 吸収 / Enter: 放出　満タンで奥義！", t: 260 };
     } else absMsg = { text: "第" + waveNo + "波：雑魚を倒してバリアを壊せ", t: 150 };
 }
 const releaseBtn = () => ({ x: W - 46, y: H - 58, r: 32 }); // 画面の放出ボタン（Enter キーでも撃ち返せる）
@@ -1801,11 +1805,45 @@ function updateAbsorbEnergy() {
     } else absEnergy = Math.min(ABSORB_ENERGY_MAX, absEnergy + ABSORB_ENERGY_RECHARGE);
 }
 
+// 奥義: ストック満タンで放出すると、溜めた弾が全部いっぺんに扇状に飛び、1発ごとのダメージが ABSORB_ULT_MUL 倍になる。
+// 雑魚は全滅するので、バリアも同時に消える
+function fireUltimate() {
+    const n = stock;
+    stock = 0;
+    wasFull = false;
+    for (let i = 0; i < n; i++) {
+        const t = n > 1 ? i / (n - 1) - 0.5 : 0; // -0.5 .. 0.5
+        shots.push({
+            x: player.x + t * 30,
+            y: player.y - 12,
+            vx: t * 8 + rand(-0.4, 0.4),
+            vy: -6 - rand(0, 4),
+            mul: ABSORB_ULT_MUL,
+        });
+    }
+    for (const z of minions) z.hp = 0;
+    ultFlash = 14;
+    absMsg = { text: "奥義！", t: 80 };
+    ringFx(player.x, player.y, "#fff", 90, 24);
+    ringFx(player.x, player.y, "#ffd36b", 60, 20);
+    burstFx(player.x, player.y, "#ffd36b", 24, 6, 26);
+    Sound.se("clear");
+}
+
 function updateShots() {
     updateAbsorbEnergy();
     // 放出: ボタン（Enter / 画面のボタン）を押している間、ストックを撃ち返す。AI は常に撃つ
     const releasing = aiPlay || keys.enter || fireBtnId >= 0;
-    if (releasing && stock > 0 && frame % ABSORB_RELEASE_INTERVAL === 0) {
+    const isFull = stock >= ABSORB_MAX_STOCK;
+    if (isFull && !wasFull) {
+        absMsg = { text: "奥義 READY！ Enter で一気に放出", t: 180 };
+        Sound.se("orb");
+        ringFx(player.x, player.y, "#ffd36b", 50, 24);
+    }
+    wasFull = isFull;
+    if (ultFlash > 0) ultFlash--;
+    if (releasing && isFull) fireUltimate();
+    else if (releasing && stock > 0 && frame % ABSORB_RELEASE_INTERVAL === 0) {
         const k = Math.min(ABSORB_RELEASE_PER, stock);
         stock -= k;
         if (frame % (ABSORB_RELEASE_INTERVAL * 2) === 0) Sound.se("shot");
@@ -1842,7 +1880,7 @@ function updateShots() {
             if (barrier) burstFx(q.x, q.y, "#8ff5e0", 1, 2, 6); // バリアに弾かれる（ダメージなし）
             else {
                 // 管理画面の攻撃力スライダー・かすりの攻撃力アップも、撃ち返した弾のダメージに掛かる
-                boss.hp -= ABSORB_SHOT_DAMAGE * attackMul * (grazePower > 0 ? GRAZE_POWER_MUL : 1);
+                boss.hp -= ABSORB_SHOT_DAMAGE * (q.mul || 1) * attackMul * (grazePower > 0 ? GRAZE_POWER_MUL : 1);
                 bossFlash = 3;
                 if (frame % 4 === 0) Sound.se("bossHit");
                 burstFx(q.x, q.y, "#9ef", 2, 2.5, 10);
@@ -2240,7 +2278,7 @@ function updatePlay() {
         boss.x =
             CX + Math.sin(frame / BOSS_MOVE_PERIOD) * BOSS_MOVE_AMP * (W / 480);
 
-    // From form 2: an orb falls at a fixed interval (fixed order, random position)
+    // 第1形態から（ORB_DROP_FROM_FORM）: an orb falls at a fixed interval (fixed order, random position)
     if (
         phase >= ORB_DROP_FROM_FORM &&
         !gameMode.uniform && // いろんな攻撃: no orbs
@@ -2587,12 +2625,26 @@ function drawAbsorbHud() {
     if (state !== S.PLAY) return;
     const full = stock >= ABSORB_MAX_STOCK;
     const GW = 160;
-    // ストック
+    if (ultFlash > 0) {
+        ctx.globalAlpha = (ultFlash / 14) * 0.55;
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(0, 0, W, H);
+        ctx.globalAlpha = 1;
+    }
+    // ストック（満タンで奥義 READY: 金色に点滅）
+    const pulse = full && frame % 24 < 12;
     ctx.fillStyle = "#26314a";
     ctx.fillRect(10, H - 64, GW, 8);
-    ctx.fillStyle = full ? "#ffd36b" : BULLET_COLOR_SOFT;
+    ctx.fillStyle = full ? (pulse ? "#fff3c4" : "#ffd36b") : BULLET_COLOR_SOFT;
     ctx.fillRect(10, H - 64, (GW * stock) / ABSORB_MAX_STOCK, 8);
-    drawText("ストック " + stock + "/" + ABSORB_MAX_STOCK + (full ? "（満タン：もう吸えない）" : ""), 10, H - 68, 11, "#cfe", "left");
+    drawText(
+        full ? "奥義 READY！ Enterで一気に放出（満タン中は吸えない）" : "ストック " + stock + "/" + ABSORB_MAX_STOCK,
+        10,
+        H - 68,
+        11,
+        full ? "#ffd36b" : "#cfe",
+        "left",
+    );
     // 吸収ゲージ（Space）
     ctx.fillStyle = "#26314a";
     ctx.fillRect(10, H - 90, GW, 8);
@@ -2610,7 +2662,7 @@ function drawAbsorbHud() {
     }
     if (!aiPlay) {
         drawRoundBtn(absorbBtn(), absorbing, "#8ff5e0", "吸収", "Space");
-        drawRoundBtn(releaseBtn(), fireBtnId >= 0 || keys.enter, "#ffd36b", "放出", "Enter");
+        drawRoundBtn(releaseBtn(), fireBtnId >= 0 || keys.enter || pulse, "#ffd36b", full ? "奥義" : "放出", "Enter");
     }
 }
 function drawPlayer(color) {
@@ -2955,10 +3007,10 @@ function drawField() {
     }
     // 雑魚・撃ち返した弾・吸収の輪・自機（無敵中は点滅）
     drawMinions();
-    ctx.fillStyle = "#ffd36b";
     shots.forEach((s) => {
+        ctx.fillStyle = s.mul ? "#fff3c4" : "#ffd36b"; // 奥義の弾は大きく白っぽい
         ctx.beginPath();
-        ctx.arc(s.x, s.y, 4, 0, 7);
+        ctx.arc(s.x, s.y, s.mul ? 6 : 4, 0, 7);
         ctx.fill();
     });
     drawAbsorbRing();
@@ -3380,6 +3432,7 @@ function drawOverlay() {
                 );
             drawText("移動: WASD・矢印キー / スマホは画面をドラッグ", CX, 546, 14, "#889");
             drawText("攻撃: Space長押しで水色の弾を吸収 → Enter長押しで撃ち返す", CX, 566, 13, "#889");
+            drawText("満タンまで溜めて放出すると奥義（ダメージ" + ABSORB_ULT_MUL + "倍・雑魚も全滅）", CX, 584, 13, "#c9a24a");
             drawScoreboard();
             drawBoardTabs();
             {

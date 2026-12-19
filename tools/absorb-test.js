@@ -157,7 +157,7 @@ const t = vm.runInContext(`(function () {
     keys.enter = true;
     let opened = -1, leaked = false, lost = 0;
     run(900, (i) => {
-        stock = ABSORB_MAX_STOCK; bullets = [];
+        stock = 40; bullets = []; // (満タンだと奥義になるので、ちまちま撃つ側のテストは 40)
         if (phase !== form0) return;
         if (barrier && boss.hp !== hp0) leaked = true; // damage while the barrier is up
         if (!barrier && opened < 0) opened = i;
@@ -234,6 +234,31 @@ const t = vm.runInContext(`(function () {
     state = S.PLAY; absMsg = { text: "x", t: 100 }; draw();
     ok("draw() with the HUD message works", true);
 
+    // ---- 奥義: full stock + release = ultimate ----
+    resetGame(); chooseMode(0);
+    player.x = 240; player.y = 560; shots = []; bullets = []; keys.enter = false; stock = ABSORB_MAX_STOCK - 1; wasFull = false;
+    stock = ABSORB_MAX_STOCK; absMsg = null;
+    updateShots();
+    ok("reaching full stock announces 奥義 READY", absMsg && /READY/.test(absMsg.text));
+    for (let i = 0; i < 5; i++) updateShots();
+    ok("full stock without pressing release: nothing is fired", stock === ABSORB_MAX_STOCK && shots.length === 0);
+    ok("minions still there until the ultimate", minions.length === 3 && barrier);
+    keys.enter = true;
+    updateShots();
+    keys.enter = false;
+    ok("full + release: ALL " + ABSORB_MAX_STOCK + " shots at once, stock 0 (" + shots.length + " shots)", shots.length === ABSORB_MAX_STOCK && stock === 0);
+    ok("the ultimate wipes the minions and drops the barrier", minions.length === 0 && barrier === false);
+    ok("ultimate shots carry the damage multiplier", shots.every((q) => q.mul === ABSORB_ULT_MUL));
+    const uh = boss.hp; boss.x = 240;
+    shots = [{ x: boss.x, y: boss.y + 10, vx: 0, vy: -1, mul: ABSORB_ULT_MUL }];
+    updateShots();
+    ok("an ultimate shot deals ABSORB_SHOT_DAMAGE x " + ABSORB_ULT_MUL, boss.hp === uh - ABSORB_SHOT_DAMAGE * ABSORB_ULT_MUL * attackMul);
+    ok("one full ultimate beats trickling the same stock", ABSORB_ULT_MUL > 1);
+    stock = ABSORB_MAX_STOCK - 1; shots = []; keys.enter = true;
+    for (let i = 0; i < 3; i++) updateShots();
+    keys.enter = false;
+    ok("just below full: the normal trickle (no ultimate): " + shots.length + " shots, stock " + stock, shots.length > 0 && shots.length < 10 && stock > 40);
+
     // ---- orbs: ids are consistent, icons draw, green = colour swap ----
     const listed = [...SELECT_ORBS, ...ORB_ORDER_MAIN, ...ORB_ORDER_PATTERN, ...AI_ORB_RANK];
     ok("every orb id used in the lists exists in ORBS (" + [...new Set(listed)].join(",") + ")", listed.every((id) => ORBS[id]));
@@ -261,6 +286,12 @@ const t = vm.runInContext(`(function () {
     ok("after the swap: cyan is absorbable again", stock === 6);
     stock = 0; player.hp = 10; ORBS.heal.apply();
     ok("red orb: stock +" + RED_STOCK_BONUS, stock === RED_STOCK_BONUS);
+
+    // ---- 色玉は第1形態から降る ----
+    resetGame(); chooseMode(0);
+    let sawOrb = false;
+    for (let i = 0; i < ORB_DROP_INTERVAL * 2 && state === S.PLAY; i++) { player.inv = 1e9; if (orbs.length) sawOrb = true; bullets = []; update(); if (orbs.length) sawOrb = true; if (i === 0) orbs = []; }
+    ok("orbs fall already in form 1 (phase " + phase + ")", phase === 0 && sawOrb && ORB_DROP_FROM_FORM === 0);
 
     // ---- the AI (demo) still runs without exceptions ----
     resetGame(); chooseMode(0); aiSetPlay(true);

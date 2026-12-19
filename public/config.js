@@ -228,6 +228,7 @@ const ABSORB_SHOT_TURN = 0.14; // 撃ち返した弾の追尾の曲がりやす�
 const ABSORB_BARRIER_OPEN_FRAMES = 420; // 雑魚を全滅させるとバリアが消えている時間（60 フレーム ≒ 1 秒）
 const ABSORB_MINION_HP = 4; // 雑魚 1 体の耐久（撃ち返した弾 1 発 = 1）
 const ABSORB_MINION_MAX = 6; // 1 波の雑魚の最大数（波ごとに 3, 4, 5, 6, 6 ... と増える。形態が変わると 3 に戻る）
+const ABSORB_ULT_MUL = 2.5; // 奥義: ストックが満タンのとき放出すると、全部が一気に飛び、1発のダメージがこの倍率になる（雑魚も全滅）。ちまちま撃つ（1倍）より溜めたほうが得
 const ABSORB_ENERGY_MAX = 120; // 吸収ゲージ: Space を押している間 1 フレームごとに 1 減る（120 = 約 2 秒ぶん）
 const ABSORB_ENERGY_RECHARGE = 0.5; // 押していない間に 1 フレームごとに増える量（空から満タンまで約 4 秒）
 const ABSORB_ENERGY_UNLOCK = 0.5; // 0 になって使えなくなったあと、ゲージがこの割合まで戻ると、また Space が使える
@@ -241,7 +242,7 @@ const HISTORY_FRAMES = 60; // how long the player's position is remembered ("fak
 const FCLEAR_FRAMES = 200; // the fake CLEAR screen lasts this long
 
 // ---- falling orbs ----
-const ORB_DROP_FROM_FORM = 1; // orbs start falling from this form (0 = form 1)
+const ORB_DROP_FROM_FORM = 0; // 色玉が降り始める形態（0 = 第1形態から。以前は 1 = 第2形態から）
 const ORB_DROP_INTERVAL = 270; // an orb falls every N frames ...
 const ORB_DROP_OFFSET = 135; // ... at this frame inside each interval
 const ORB_FALL_SPEED = 1.8; // pixels per frame
