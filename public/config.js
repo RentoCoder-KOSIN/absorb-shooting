@@ -222,16 +222,20 @@ const ABSORB_MAX_STOCK = 60; // ストックの上限（満タンの間は吸え
 const ABSORB_START_STOCK = 10; // 出撃時のストック
 const ABSORB_RELEASE_INTERVAL = 3; // 放出ボタンを押している間、N フレームごとに撃ち返す
 const ABSORB_RELEASE_PER = 2; // 1 回の放出で撃つ発数（最大）
-const ABSORB_SHOT_DAMAGE = 4; // 撃ち返した弾 1 発がボスに与えるダメージ（ボスHPは自動連射時代のまま。小さいほど長期戦）
+const ABSORB_SHOT_DAMAGE = 2; // 撃ち返した弾 1 発がボスに与えるダメージ（ボスHPは自動連射時代のまま。小さいほど長期戦）
 const ABSORB_SHOT_SPEED = 12; // 撃ち返した弾の最高速度（px/フレーム）
 const ABSORB_SHOT_TURN = 0.14; // 撃ち返した弾の追尾の曲がりやすさ（ラジアン/フレーム）
 const ABSORB_BARRIER_OPEN_FRAMES = 420; // 雑魚を全滅させるとバリアが消えている時間（60 フレーム ≒ 1 秒）
 const ABSORB_MINION_HP = 4; // 雑魚 1 体の耐久（撃ち返した弾 1 発 = 1）
 const ABSORB_MINION_MAX = 6; // 1 波の雑魚の最大数（波ごとに 3, 4, 5, 6, 6 ... と増える。形態が変わると 3 に戻る）
-const ABSORB_ULT_MUL = 2.5; // 奥義: ストックが満タンのとき放出すると、全部が一気に飛び、1発のダメージがこの倍率になる（雑魚も全滅）。ちまちま撃つ（1倍）より溜めたほうが得
-const ABSORB_ENERGY_MAX = 120; // 吸収ゲージ: Space を押している間 1 フレームごとに 1 減る（120 = 約 2 秒ぶん）
+// 奥義: ストックが満タンのとき放出すると、全部が一気に飛ぶ（雑魚も全滅）。ちまちま撃つ（1倍）より溜めたほうが得だが、ワンパンにはならない
+const ABSORB_ULT_MUL = 1.5; // 奥義の弾 1 発のダメージ倍率（上限なしの場合）
+const ABSORB_ULT_MAX_RATIO = 0.6; // 奥義 1 回の合計ダメージは、ボスの最大HPのこの割合まで（ボスのHPが低い形態でも一撃で倒れない）
+const ABSORB_ULT_MIN_MUL = 1.2; // ただし上限に引っかかっても、最低でもこの倍率は保つ（ちまちま撃つより必ず得）
+const ABSORB_ENERGY_MAX = 120; // 吸収ゲージの大きさ
+const ABSORB_ENERGY_DRAIN = 0.6; // Space を押している間に 1 フレームごとに減る量（満タンから空まで 200 フレーム ≒ 3.3 秒。以前は 1 で約 2 秒）
 const ABSORB_ENERGY_RECHARGE = 0.5; // 押していない間に 1 フレームごとに増える量（空から満タンまで約 4 秒）
-const ABSORB_ENERGY_UNLOCK = 0.5; // 0 になって使えなくなったあと、ゲージがこの割合まで戻ると、また Space が使える
+const ABSORB_ENERGY_UNLOCK = 1 / 3; // 0 になって使えなくなったあと、ゲージがこの割合（3 分の 1）まで戻ると、また Space が使える
 const ABSORB_BARRIER_R = 56; // ボスのバリアの半径（描画用）
 const BULLET_COLOR_SOFT = "#8ff5e0"; // 吸える弾の色（全部この色に統一）
 const BULLET_COLOR_HARD = "#ff4f86"; // 吸えない弾の色（全部この色に統一）

@@ -1797,7 +1797,7 @@ function updateAbsorbEnergy() {
     if (absLocked && absEnergy >= ABSORB_ENERGY_MAX * ABSORB_ENERGY_UNLOCK) absLocked = false;
     absorbing = !!want && !absLocked && absEnergy > 0;
     if (absorbing) {
-        absEnergy -= 1;
+        absEnergy -= ABSORB_ENERGY_DRAIN;
         if (absEnergy <= 0) {
             absEnergy = 0;
             absLocked = true; // 今のフレームまでは吸える。次から使えない
@@ -1807,10 +1807,17 @@ function updateAbsorbEnergy() {
 
 // 奥義: ストック満タンで放出すると、溜めた弾が全部いっぺんに扇状に飛び、1発ごとのダメージが ABSORB_ULT_MUL 倍になる。
 // 雑魚は全滅するので、バリアも同時に消える
+// 奥義の弾 1 発の倍率: 全弾の合計が「ボス最大HP x ABSORB_ULT_MAX_RATIO」を超えないようにする（ただし ABSORB_ULT_MIN_MUL は保つ）
+function ultMul(n) {
+    const base = Math.max(1, n) * ABSORB_SHOT_DAMAGE;
+    const total = Math.max(base * ABSORB_ULT_MIN_MUL, Math.min(base * ABSORB_ULT_MUL, boss.max * ABSORB_ULT_MAX_RATIO));
+    return total / base;
+}
 function fireUltimate() {
     const n = stock;
     stock = 0;
     wasFull = false;
+    const mul = ultMul(n);
     for (let i = 0; i < n; i++) {
         const t = n > 1 ? i / (n - 1) - 0.5 : 0; // -0.5 .. 0.5
         shots.push({
@@ -1818,7 +1825,7 @@ function fireUltimate() {
             y: player.y - 12,
             vx: t * 8 + rand(-0.4, 0.4),
             vy: -6 - rand(0, 4),
-            mul: ABSORB_ULT_MUL,
+            mul,
         });
     }
     for (const z of minions) z.hp = 0;
@@ -3432,7 +3439,7 @@ function drawOverlay() {
                 );
             drawText("移動: WASD・矢印キー / スマホは画面をドラッグ", CX, 546, 14, "#889");
             drawText("攻撃: Space長押しで水色の弾を吸収 → Enter長押しで撃ち返す", CX, 566, 13, "#889");
-            drawText("満タンまで溜めて放出すると奥義（ダメージ" + ABSORB_ULT_MUL + "倍・雑魚も全滅）", CX, 584, 13, "#c9a24a");
+            drawText("満タンまで溜めて放出すると奥義（大ダメージ・雑魚も全滅）", CX, 584, 13, "#c9a24a");
             drawScoreboard();
             drawBoardTabs();
             {

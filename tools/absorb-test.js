@@ -125,10 +125,10 @@ const t = vm.runInContext(`(function () {
     ok("gauge starts full and unlocked", absEnergy === ABSORB_ENERGY_MAX && !absLocked);
     keys[" "] = true;
     updateAbsorbEnergy();
-    ok("holding Space -> absorbing, gauge drops", absorbing && absEnergy === ABSORB_ENERGY_MAX - 1);
+    ok("holding Space -> absorbing, gauge drops", absorbing && Math.abs(absEnergy - (ABSORB_ENERGY_MAX - ABSORB_ENERGY_DRAIN)) < 1e-9);
     let held = 1;
     while (!absLocked && held < 1000) { updateAbsorbEnergy(); held++; }
-    ok("gauge empties after " + held + " frames of holding and Space locks", absLocked && absEnergy === 0 && held === ABSORB_ENERGY_MAX);
+    ok("gauge empties after " + held + " frames of holding and Space locks", absLocked && absEnergy === 0 && Math.abs(held - ABSORB_ENERGY_MAX / ABSORB_ENERGY_DRAIN) <= 1);
     updateAbsorbEnergy();
     ok("locked: holding Space does not absorb, gauge recharges", !absorbing && absEnergy > 0);
     let wait = 1;
@@ -248,12 +248,24 @@ const t = vm.runInContext(`(function () {
     keys.enter = false;
     ok("full + release: ALL " + ABSORB_MAX_STOCK + " shots at once, stock 0 (" + shots.length + " shots)", shots.length === ABSORB_MAX_STOCK && stock === 0);
     ok("the ultimate wipes the minions and drops the barrier", minions.length === 0 && barrier === false);
-    ok("ultimate shots carry the damage multiplier", shots.every((q) => q.mul === ABSORB_ULT_MUL));
+    const um = ultMul(ABSORB_MAX_STOCK);
+    ok("ultimate shots carry the damage multiplier (" + um.toFixed(2) + ")", shots.every((q) => q.mul === um) && um >= ABSORB_ULT_MIN_MUL && um <= ABSORB_ULT_MUL);
     const uh = boss.hp; boss.x = 240;
-    shots = [{ x: boss.x, y: boss.y + 10, vx: 0, vy: -1, mul: ABSORB_ULT_MUL }];
+    shots = [{ x: boss.x, y: boss.y + 10, vx: 0, vy: -1, mul: um }];
     updateShots();
-    ok("an ultimate shot deals ABSORB_SHOT_DAMAGE x " + ABSORB_ULT_MUL, boss.hp === uh - ABSORB_SHOT_DAMAGE * ABSORB_ULT_MUL * attackMul);
-    ok("one full ultimate beats trickling the same stock", ABSORB_ULT_MUL > 1);
+    ok("an ultimate shot deals ABSORB_SHOT_DAMAGE x its multiplier", Math.abs(boss.hp - (uh - ABSORB_SHOT_DAMAGE * um * attackMul)) < 1e-9);
+    // NOT a one-punch: a full ultimate never kills a full-HP boss, in any form, and always beats trickling
+    let noOnePunch = true, alwaysBetter = true;
+    const rows = [];
+    for (let f = 0; f < BOSS_HP.length; f++) {
+        boss.max = BOSS_HP[f];
+        const m = ultMul(ABSORB_MAX_STOCK), total = ABSORB_MAX_STOCK * ABSORB_SHOT_DAMAGE * m, trickle = ABSORB_MAX_STOCK * ABSORB_SHOT_DAMAGE;
+        rows.push("form" + (f + 1) + ":" + Math.round((total / boss.max) * 100) + "%");
+        if (total >= boss.max) noOnePunch = false;
+        if (m < 1) alwaysBetter = false;
+    }
+    ok("a full ultimate takes less than the whole HP bar in every form (" + rows.join(" ") + ")", noOnePunch);
+    ok("and is never worse than trickling the same stock", alwaysBetter);
     stock = ABSORB_MAX_STOCK - 1; shots = []; keys.enter = true;
     for (let i = 0; i < 3; i++) updateShots();
     keys.enter = false;
