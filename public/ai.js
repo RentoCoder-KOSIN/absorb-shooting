@@ -241,7 +241,7 @@ function aiPlanPlay() {
 }
 
 /* ---- the orb selection screen: walk to the best orb without touching the others ---- */
-const AI_ORB_RANK = ["heal", "fake", "gag", "invert", "double"]; // best first
+const AI_ORB_RANK = ["heal", "fake", "gag", "invert", "swap"]; // best first
 function aiPlanSelect() {
     let target = 0,
         rank = 99;

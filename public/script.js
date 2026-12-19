@@ -102,6 +102,7 @@ let selectHover = -1; // orb currently under the mouse on the selection screen
 let fakeTimer, clearTimer, gagText, tauntText;
 let fakeCount; // purple orbs taken in this run (decides how long the fake game over lasts)
 let invertTimer; // frames left of reversed controls
+let swapTimer = 0; // frames left of the colour swap (green orb): cyan bullets hurt, red ones can be absorbed
 let gagStep, gagLock; // gag confirmation progress / press cooldown
 let gagSwap; // true: the "はい" button is on the right and "いいえ" on the left (changes at random)
 let keyHealUsed; // the random-key heal was used
@@ -234,6 +235,7 @@ function resetGame() {
     selectRandom = false;
     keyHealUsed = false;
     invertTimer = 0;
+    swapTimer = 0;
     secretKey = pick([...SECRET_KEY_CANDIDATES]);
     keyDebug = { text: "", t: 0 };
     attackMul = 1; // admin sliders are NOT carried over to the next run
@@ -365,6 +367,7 @@ function takeSelectOrb(id) {
     if (id === "heal") {
         state = S.PLAY;
         player.hp = Math.min(playerMaxHp, player.hp + RED_PLAYER_HEAL);
+        stock = Math.min(ABSORB_MAX_STOCK, stock + RED_STOCK_BONUS);
     } else takeOrb(id);
 }
 
@@ -1782,6 +1785,9 @@ function updateMinions() {
 
 // 吸収ゲージ: Space（画面の「吸収」ボタン）を押している間は減り、押していないと自動で溜まる。
 // 空になると使えなくなり、ABSORB_ENERGY_UNLOCK まで溜まるとまた使える。AI は押しっぱなし
+// 色反転（緑玉）の間は、吸える / 吸えないが逆になる。弾の見た目・吸収・観戦画面はすべてこれで決める
+const isSoft = (b) => (swapTimer > 0 ? !b.soft : b.soft);
+const bulletColor = (b) => (isSoft(b) ? BULLET_COLOR_SOFT : BULLET_COLOR_HARD);
 function updateAbsorbEnergy() {
     const want = aiPlay || keys[" "] || absorbBtnId >= 0;
     if (absLocked && absEnergy >= ABSORB_ENERGY_MAX * ABSORB_ENERGY_UNLOCK) absLocked = false;
@@ -1896,7 +1902,7 @@ function updateBullets() {
         b.x += b.vx * f;
         b.y += b.vy * f;
         const d = Math.hypot(b.x - player.x, b.y - player.y);
-        if (b.soft && absorbing && stock < ABSORB_MAX_STOCK && d < ABSORB_RADIUS) {
+        if (isSoft(b) && absorbing && stock < ABSORB_MAX_STOCK && d < ABSORB_RADIUS) {
             // 吸収: Space を押している間だけ。弾は消えてストックになる（押していない / 満タンの間は吸えず、普通に当たる）
             stock++;
             absorbed++;
@@ -2321,6 +2327,7 @@ function update() {
     if (keyDebug.t > 0) keyDebug.t--;
     if (invertTimer > 0 && (state === S.PLAY || state === S.SELECT))
         invertTimer--;
+    if (swapTimer > 0 && state === S.PLAY) swapTimer--;
     if (aiPlay) aiThink(); // the AI decides this frame's moves / button presses (ai.js)
     switch (state) {
         case S.SELECT:
@@ -2373,9 +2380,10 @@ const isBroadcasting = () =>
 function buildSnap() {
     const groups = new Map();
     for (const b of bullets) {
-        const key = b.color + "|" + b.r + "|" + (b.delay > 0 ? 1 : 0);
+        const col = bulletColor(b);
+        const key = col + "|" + b.r + "|" + (b.delay > 0 ? 1 : 0);
         let g = groups.get(key);
-        if (!g) groups.set(key, (g = [b.color, b.r, b.delay > 0 ? 1 : 0, []]));
+        if (!g) groups.set(key, (g = [col, b.r, b.delay > 0 ? 1 : 0, []]));
         if (g[3].length < 2000) g[3].push(Math.round(b.x), Math.round(b.y));
     }
     const pts = [];
@@ -2714,7 +2722,7 @@ function drawBoss() {
     ctx.restore();
 }
 
-function drawOrb(x, y, radius, color, highlight = false) {
+function drawOrb(x, y, radius, color, highlight = false, id = null) {
     const r = radius + (highlight ? 2 : 0);
     const ball = ctx.createRadialGradient(x - r * 0.35, y - r * 0.4, 1, x, y, r);
     ball.addColorStop(0, "#ffffff");
@@ -2729,6 +2737,89 @@ function drawOrb(x, y, radius, color, highlight = false) {
     ctx.save();
     ctx.globalAlpha = 0.5;
     drawCircle(x, y, r + 4, color, false);
+    ctx.restore();
+    if (id) drawOrbIcon(id, x, y, r);
+}
+// 玉の中の絵: 効果がひと目で分かるマーク（玉の色は位置の色、絵は「その玉の効果」）
+//   橙 invert = 四方から内向きの矢印（操作が逆） / 赤 heal = ハート / 青 gag = ？ / 緑 swap = 水色と赤の丸の入れ替え
+//   黄 back = 巻き戻し ⏪ / 紫 fake = ×（終わり）
+function drawOrbIcon(id, x, y, r) {
+    const s = r / 20;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(s, s);
+    ctx.lineWidth = 3.2;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = "#fff";
+    ctx.fillStyle = "#fff";
+    ctx.shadowColor = "rgba(0,0,0,.55)";
+    ctx.shadowBlur = 3;
+    if (id === "invert") {
+        for (let k = 0; k < 4; k++) {
+            ctx.save();
+            ctx.rotate((k * PI) / 2);
+            ctx.beginPath();
+            ctx.moveTo(15, 0);
+            ctx.lineTo(5, 0);
+            ctx.moveTo(10, -4.5);
+            ctx.lineTo(5, 0);
+            ctx.lineTo(10, 4.5);
+            ctx.stroke();
+            ctx.restore();
+        }
+    } else if (id === "heal") {
+        ctx.beginPath();
+        ctx.moveTo(0, 11);
+        ctx.bezierCurveTo(-18, -1, -10, -14, 0, -5);
+        ctx.bezierCurveTo(10, -14, 18, -1, 0, 11);
+        ctx.fill();
+    } else if (id === "gag") {
+        ctx.font = "bold 28px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("?", 0, 2);
+    } else if (id === "swap") {
+        // 上: 水色の丸と赤の丸 / 下: 入れ替えの矢印（⇄）
+        ctx.lineWidth = 2;
+        for (const [cx, col] of [[-9, BULLET_COLOR_SOFT], [9, BULLET_COLOR_HARD]]) {
+            ctx.beginPath();
+            ctx.arc(cx, -8, 5.5, 0, PI * 2);
+            ctx.fillStyle = col;
+            ctx.fill();
+            ctx.stroke();
+        }
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(-12, 6);
+        ctx.lineTo(12, 6);
+        ctx.moveTo(7, 1.5);
+        ctx.lineTo(12, 6);
+        ctx.lineTo(7, 10.5);
+        ctx.moveTo(12, 14);
+        ctx.lineTo(-12, 14);
+        ctx.moveTo(-7, 9.5);
+        ctx.lineTo(-12, 14);
+        ctx.lineTo(-7, 18.5);
+        ctx.stroke();
+    } else if (id === "back") {
+        for (const dx of [-6, 8]) {
+            ctx.beginPath();
+            ctx.moveTo(dx + 6, -9);
+            ctx.lineTo(dx + 6, 9);
+            ctx.lineTo(dx - 7, 0);
+            ctx.closePath();
+            ctx.fill();
+        }
+    } else if (id === "fake") {
+        ctx.lineWidth = 4.5;
+        ctx.beginPath();
+        ctx.moveTo(-9, -9);
+        ctx.lineTo(9, 9);
+        ctx.moveTo(9, -9);
+        ctx.lineTo(-9, 9);
+        ctx.stroke();
+    }
     ctx.restore();
 }
 
@@ -2767,7 +2858,7 @@ function drawSelect() {
         const q = selectOrbPos(i);
         const hovered = i === selectHover;
         const color = ORBS[id].color;
-        drawOrb(q.x, q.y, SEL_R, color, hovered);
+        drawOrb(q.x, q.y, SEL_R, color, hovered, selectEffect(i)); // 絵は「この玉の効果」
         drawText(ORBS[id].name + "玉", q.x, q.y + 48, 15, hovered ? "#fff" : "#c5cee0");
     });
     drawPlayer("#4df");
@@ -2843,10 +2934,11 @@ function drawField() {
     // bullets (faint while waiting)
     for (const b of bullets) {
         ctx.globalAlpha = b.delay > 0 ? 0.3 : 1;
-        drawCircle(b.x, b.y, b.r + 1.5, b.color, false);
-        drawCircle(b.x, b.y, b.r, b.color);
+        const col = bulletColor(b);
+        drawCircle(b.x, b.y, b.r + 1.5, col, false);
+        drawCircle(b.x, b.y, b.r, col);
         drawCircle(b.x - b.r * 0.25, b.y - b.r * 0.25, Math.max(1, b.r * 0.22), "rgba(255,255,255,.72)");
-        if (b.soft) {
+        if (isSoft(b)) {
             // 吸える弾: 水色の輪
             ctx.strokeStyle = "rgba(143,245,224,.95)";
             ctx.lineWidth = 1.5;
@@ -2859,7 +2951,7 @@ function drawField() {
     // falling orbs
     for (const o of orbs) {
         const c = ORBS[o.id].color;
-        drawOrb(o.x, o.y, 12, c, true);
+        drawOrb(o.x, o.y, 12, c, true, o.id);
     }
     // 雑魚・撃ち返した弾・吸収の輪・自機（無敵中は点滅）
     drawMinions();
@@ -2930,6 +3022,15 @@ function drawField() {
             H - 10,
             16,
             "#f93",
+            "right",
+        );
+    if (swapTimer > 0)
+        drawText(
+            "色反転 " + Math.ceil(swapTimer / 60) + "秒　水色=被弾 / 赤=吸収",
+            W - 10,
+            H - 98,
+            14,
+            "#6e6",
             "right",
         );
     drawBetaHud(); // graze gauge, boss speech

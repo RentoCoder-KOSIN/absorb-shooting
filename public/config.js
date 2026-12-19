@@ -332,6 +332,8 @@ const DETOUR_MIN_FORM = 1;
 
 // ---- other orbs ----
 const INVERT_FRAMES = 600; // orange: reversed controls for 10 seconds
+const SWAP_FRAMES = 720; // green: 水色と赤（ピンク）の弾の役割が入れ替わる時間（12 秒）
+const RED_STOCK_BONUS = 15; // red: ストックが増える数（ボスも回復するので、ごほうびと引き換え）
 // purple: the fake game over screen lasts longer every time you take one in the same run
 const FAKE_WAIT_FRAMES = 300; // 1st purple orb: 5 seconds
 const FAKE_WAIT_ADD_FRAMES = 120; // each further purple orb adds this much (2 seconds)
@@ -524,6 +526,7 @@ const ORBS = {
                 boss.hp + Math.round(boss.max * gameMode.bossHealRatio),
             );
             if (dmgMul < gameMode.redDmgMul) dmgMul = gameMode.redDmgMul; // attack power up (once)
+            stock = Math.min(ABSORB_MAX_STOCK, stock + RED_STOCK_BONUS); // ごほうび: 吸収ストックが増える
         },
     },
     // blue: gag time (with confirmations)
@@ -539,13 +542,13 @@ const ORBS = {
             gagText = pick(GAG_TEXTS);
         },
     },
-    // green: damage taken is doubled
-    double: {
+    // green: 色の反転。SWAP_FRAMES の間、水色の弾は吸えずに当たり、赤（ピンク）の弾が吸えるようになる
+    swap: {
         color: "#3c3",
         name: "緑",
-        hint: "痛みが.....",
+        hint: "色が.....",
         apply() {
-            dmgMul = Math.max(dmgMul, 2); // never lowers a bigger multiplier (red = 3)
+            swapTimer = SWAP_FRAMES; // もう一度とると時間がのびる
         },
     },
     // yellow: fight the form 1 boss, then return to the form you were in (see DETOUR_* above)
@@ -591,28 +594,28 @@ const ORBS = {
 // Orbs offered on the selection screen after every boss defeat, left to right
 // (the colors stay in place, but which effect each color has changes every time, by a rule: see enterSelect() in script.js)
 // The ORDER here is the number of each colour: 橙1 赤2 青3 緑4 紫5
-const SELECT_ORBS = ["invert", "heal", "gag", "double", "fake"];
+const SELECT_ORBS = ["invert", "heal", "gag", "swap", "fake"];
 
 // Orbs that fall from the sky (the position is random, the order is fixed)
 // (14 slots: red "heal" twice, purple "fake" twice, yellow "back" once)
 const ORB_ORDER_MAIN = [
     "gag",
-    "double",
+    "swap",
     "fake",
     "invert",
     "back",
-    "double",
+    "swap",
     "heal",
     "gag",
     "invert",
     "heal",
     "fake",
-    "double",
+    "swap",
     "gag",
     "invert",
 ];
 // Used by the "orbs" pattern: only the first 6 slots are ever used (one purple, one red).
-const ORB_ORDER_PATTERN = ["gag", "double", "fake", "invert", "heal", "back"];
+const ORB_ORDER_PATTERN = ["gag", "swap", "fake", "invert", "heal", "back"];
 
 /* ============================================================================
  *  4. BULLET TYPES (弾の種類)

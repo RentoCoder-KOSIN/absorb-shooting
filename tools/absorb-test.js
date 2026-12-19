@@ -234,6 +234,34 @@ const t = vm.runInContext(`(function () {
     state = S.PLAY; absMsg = { text: "x", t: 100 }; draw();
     ok("draw() with the HUD message works", true);
 
+    // ---- orbs: ids are consistent, icons draw, green = colour swap ----
+    const listed = [...SELECT_ORBS, ...ORB_ORDER_MAIN, ...ORB_ORDER_PATTERN, ...AI_ORB_RANK];
+    ok("every orb id used in the lists exists in ORBS (" + [...new Set(listed)].join(",") + ")", listed.every((id) => ORBS[id]));
+    let iconsOk = true;
+    for (const id of Object.keys(ORBS)) { try { drawOrb(100, 100, 24, ORBS[id].color, true, id); } catch (e) { iconsOk = false; } }
+    ok("every orb draws its icon without errors", iconsOk);
+    resetGame(); chooseMode(0);
+    ok("swapTimer starts at 0", swapTimer === 0);
+    ORBS.swap.apply();
+    ok("green orb starts the colour swap (" + swapTimer + " frames)", swapTimer === SWAP_FRAMES);
+    bullets = []; player.x = 240; player.y = 500; player.inv = 0; player.hp = 10; stock = 5; absorbing = true;
+    shoot("normal", player.x + 20, player.y, 0, 0);   // soft -> hurts-type while swapped
+    shoot("wall", player.x - 20, player.y, 0, 0);     // hard -> absorbable while swapped
+    ok("swap: isSoft is inverted and colours follow", !isSoft(bullets[0]) && isSoft(bullets[1]) && bulletColor(bullets[0]) === BULLET_COLOR_HARD && bulletColor(bullets[1]) === BULLET_COLOR_SOFT);
+    updateBullets();
+    ok("swap: the wall (red) is absorbed, the cyan bullet is not", stock === 6 && bullets.length === 1 && bullets[0].type === "normal");
+    bullets = []; shoot("normal", player.x + 5, player.y, 0, 0); updateBullets();
+    ok("swap: a cyan bullet on the player hurts even while absorbing", player.hp === 9);
+    swapTimer = 2; absorbing = true; bullets = [];
+    state = S.PLAY; update(); update(); update();
+    ok("swap wears off", swapTimer === 0);
+    bullets = []; player.inv = 0; player.hp = 10; stock = 5; absorbing = true;
+    shoot("normal", player.x + 20, player.y, 0, 0);
+    updateBullets();
+    ok("after the swap: cyan is absorbable again", stock === 6);
+    stock = 0; player.hp = 10; ORBS.heal.apply();
+    ok("red orb: stock +" + RED_STOCK_BONUS, stock === RED_STOCK_BONUS);
+
     // ---- the AI (demo) still runs without exceptions ----
     resetGame(); chooseMode(0); aiSetPlay(true);
     let aiFrames = 0;
