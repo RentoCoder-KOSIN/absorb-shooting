@@ -2690,12 +2690,11 @@ function drawAbsorbHud() {
         drawRoundBtn(releaseBtn(), fireBtnId >= 0 || keys.enter || pulse, "#ffd36b", full ? "奥義" : "放出", "Enter");
     }
 }
-// 自機スキン（買い切り・見た目だけ）。持っているかどうかはサーバーが決める（shop.js の skin()）。色は弾の色（水色 / ピンク）と被らないものだけ
-const SKINS = { skin_gold: "#ffb84d", skin_lime: "#a6ff5e", skin_violet: "#b99aff" };
+// 自機スキン（買い切り・見た目だけ）。持っているかどうかはサーバーが決める。色の一覧とショップの見本は shop.js（skin() / skinColor()）
 function skinColor(color) {
-    if (color !== "#4df") return color; // 強化中の色（#fd3 / #f55 / #3c3）は、意味があるのでそのまま
-    const id = window.PaymentsShop ? window.PaymentsShop.skin() : "";
-    return SKINS[id] || color;
+    if (color !== "#4df" || !window.PaymentsShop) return color; // 強化中の色（#fd3 / #f55 / #3c3）は、意味があるのでそのまま
+    const id = window.PaymentsShop.skin();
+    return (id && window.PaymentsShop.skinColor(id)) || color;
 }
 function drawPlayer(baseColor) {
     const color = skinColor(baseColor);

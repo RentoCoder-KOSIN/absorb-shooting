@@ -199,6 +199,8 @@ Render の Web Service（`render.yaml`）。Build は `npm install`、Start は 
 
 - 超理不尽モード（`ultra_mode`）は `RETIRED_ITEM_IDS` に入れてあり、一覧に出ず、買えない（持っている人の履歴は残る）。
 - ランキングや強さに効くものは売らない。
+- ショップの画面には、自機の見本（弾と並べた絵）と、パスの間隔の比較が出る。見本の色は `public/shop.js` の `SKIN_COLORS`（ゲーム本体もここから色をもらう）。
+- **カードなしで試す（ローカル）**: `PAYMENTS_MEMORY=1 ADMIN_PASSWORD=好きな文字列 npm start` で起動し、ゲームでアカウントを作ったあと、`POST /api/admin/grant`（本文 `{"password":"…","username":"…","itemId":"skin_gold"}`）で商品を付ける。データはメモリだけで、再起動すると消える。決済そのものは試せない（Stripe のテストモードが要る）。
 - 出す前に: `site/legal/commerce.html` の【…を記入】を埋める。`render.yaml` の `PAYMENTS_DISABLED=1` を外す。Stripe の環境変数を設定する。`node tools/payments-test.js` を通す。
 
 ## 課金の仕組み（買い切り共通）

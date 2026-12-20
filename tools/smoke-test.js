@@ -281,11 +281,12 @@ const t = vm.runInContext(`(function () {
 
     // ship skins (shop.js tells which one the account owns; the colours of power-ups stay as they are)
     ok("skin: no shop.js = the normal colour", skinColor("#4df") === "#4df");
-    window.PaymentsShop = { skin: () => "skin_gold" };
-    ok("skin: an owned skin changes the normal colour only", skinColor("#4df") === SKINS.skin_gold && skinColor("#fd3") === "#fd3" && skinColor("#f55") === "#f55");
-    window.PaymentsShop = { skin: () => "skin_unknown" };
+    const shopStub = (id) => ({ skin: () => id, skinColor: (k) => ({ skin_gold: "#ffb84d", skin_lime: "#a6ff5e" })[k] || "" });
+    window.PaymentsShop = shopStub("skin_gold");
+    ok("skin: an owned skin changes the normal colour only", skinColor("#4df") === "#ffb84d" && skinColor("#fd3") === "#fd3" && skinColor("#f55") === "#f55");
+    window.PaymentsShop = shopStub("skin_unknown");
     ok("skin: an unknown id falls back to the normal colour", skinColor("#4df") === "#4df");
-    window.PaymentsShop = { skin: () => "skin_lime", openCatalog() {} };
+    window.PaymentsShop = { ...shopStub("skin_lime"), openCatalog() {} };
     drawAll(); // the title screen with the shop button
     ok("shop button: on the title screen, clear of the settings button", (() => { const a = shopBtn(), b = settingsBtn(); return a.y + a.h <= b.y && a.x >= 0 && a.x + a.w <= W; })());
     delete window.PaymentsShop;

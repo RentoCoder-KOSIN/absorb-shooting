@@ -32,6 +32,9 @@
     /* ---- what this account owns (from the server) and the ship skin it wears (this browser only) ---- */
     const SKIN_KEY = "shootingSkin";
     const CATALOG_KINDS = ["skin", "pass"];
+    // ship colours: the game draws the ship with skinColor() (script.js asks PaymentsShop.skinColor); the shop previews the same colours
+    const SKIN_COLORS = { skin_gold: "#ffb84d", skin_lime: "#a6ff5e", skin_violet: "#b99aff" };
+    const DEFAULT_SHIP_COLOR = "#4df";
     let ownedCache = [];
     const readSkin = () => {
         try { return localStorage.getItem(SKIN_KEY) || ""; } catch (_) { return ""; }
@@ -74,6 +77,57 @@
         style: { ...styles.button, ...(secondary ? styles.secondary : {}), opacity: state.busy ? ".6" : "1" },
     });
 
+    // a small picture of the ship (the same shape as drawPlayer() in script.js) with cyan / pink bullets beside it,
+    // so the buyer sees the colour AND whether the ship gets lost among the bullets
+    function shipPreview(color) {
+        const canvas = el("canvas", { width: 200, height: 72, style: { display: "block", width: "200px", maxWidth: "100%", borderRadius: "6px", background: "#0b0b16", margin: "6px 0" } });
+        let g = null;
+        try { g = canvas.getContext("2d"); } catch (_) {}
+        if (!g) return canvas;
+        for (const [x, y, c] of [[110, 16, "#8ff5e0"], [128, 38, "#ff4f86"], [140, 56, "#ff4f86"], [165, 22, "#8ff5e0"], [186, 52, "#ff4f86"]]) {
+            g.fillStyle = c;
+            g.beginPath();
+            g.arc(x, y, 6, 0, Math.PI * 2);
+            g.fill();
+        }
+        g.save();
+        g.translate(46, 40);
+        g.scale(2, 2);
+        g.globalCompositeOperation = "lighter";
+        g.shadowColor = color;
+        g.shadowBlur = 18;
+        g.fillStyle = color;
+        g.beginPath();
+        g.moveTo(0, -15); g.lineTo(11, 10); g.lineTo(0, 6); g.lineTo(-11, 10);
+        g.closePath();
+        g.fill();
+        g.globalCompositeOperation = "source-over";
+        const hull = g.createLinearGradient(-8, -8, 8, 9);
+        hull.addColorStop(0, "#ffffff");
+        hull.addColorStop(0.28, color);
+        hull.addColorStop(1, "#25476d");
+        g.fillStyle = hull;
+        g.beginPath();
+        g.moveTo(0, -13); g.lineTo(8, 9); g.lineTo(0, 5); g.lineTo(-8, 9);
+        g.closePath();
+        g.fill();
+        g.fillStyle = "#e9fbff";
+        g.beginPath();
+        g.ellipse(0, -2, 2.5, 5, 0, 0, Math.PI * 2);
+        g.fill();
+        g.restore();
+        return canvas;
+    }
+    // 邪魔玉パス: the two waiting times side by side
+    function passPreview() {
+        const bar = (label, sec, color) => el("div", { style: { display: "flex", alignItems: "center", gap: "8px", margin: "4px 0", fontSize: "12px" } },
+            el("span", { textContent: label, style: { width: "64px" } }),
+            el("div", { style: { height: "10px", width: sec * 20 + "px", background: color, borderRadius: "3px" } }),
+            el("span", { textContent: sec + "秒" }),
+        );
+        return el("div", { style: { margin: "6px 0" } }, el("div", { textContent: "邪魔玉を送れる間隔", style: styles.note }), bar("ふつう", 8, "#667"), bar("パスあり", 3, "#7df0db"));
+    }
+
     function catalogView() {
         const children = [
             el("h2", { textContent: "ショップ", style: { margin: "0 0 4px" } }),
@@ -86,12 +140,22 @@
             children.push(el("p", { textContent: "いま販売中の商品はありません。", style: styles.error }));
         }
         const wearing = skin();
+        if (list.some((entry) => entry.kind === "skin")) {
+            const base = el("div", { style: { borderTop: "1px solid #335", padding: "10px 0" } },
+                el("div", { textContent: "標準の自機（無料）", style: { fontWeight: "bold" } }),
+                shipPreview(DEFAULT_SHIP_COLOR),
+            );
+            base.append(wearing ? button("標準に戻す", () => (writeSkin(""), render()), true) : el("p", { textContent: "装備中", style: { ...styles.note, color: "#8f8" } }));
+            children.push(base);
+        }
         for (const entry of list) {
             const mine = !!(state.me && state.me.owned.includes(entry.id));
             const row = el("div", { style: { borderTop: "1px solid #335", padding: "10px 0" } },
                 el("div", { textContent: entry.name + "　" + yen(entry.priceJpy), style: { fontWeight: "bold" } }),
                 el("div", { textContent: entry.description, style: styles.note }),
             );
+            if (entry.kind === "skin" && SKIN_COLORS[entry.id]) row.append(shipPreview(SKIN_COLORS[entry.id]));
+            if (entry.id === "meddle_pass") row.append(passPreview());
             if (entry.kind === "skin" && mine) {
                 const on = wearing === entry.id;
                 row.append(button(on ? "装備中（はずす）" : "装備する", () => (writeSkin(on ? "" : entry.id), render()), !on));
@@ -247,7 +311,7 @@
         render();
     }
 
-    window.PaymentsShop = { open, openCatalog, close, skin, owns: (itemId) => ownedCache.includes(itemId) };
+    window.PaymentsShop = { open, openCatalog, close, skin, skinColor: (id) => SKIN_COLORS[id] || "", owns: (itemId) => ownedCache.includes(itemId) };
     document.addEventListener("DOMContentLoaded", () => {
         loadOwned();
         afterCheckout().catch(() => {});
