@@ -1,11 +1,11 @@
-# shooting-iraira
+# absorb-shooting
 
 ABSORB（html / css / js）。ランキング用サーバーは `server.js`。
 
 ## フォルダ構成
 
 ```
-shooting-iraira/
+absorb-shooting/
 ├─ public/            ブラウザに配信するゲーム本体
 │  ├─ index.html  style.css
 │  ├─ script.js  config.js  scoring.js  rl.js  rl-pretrained.js  ai.js  net.js  audio.js
@@ -227,7 +227,7 @@ Render の Web Service（`render.yaml`）。Build は `npm install`、Start は 
 | `STRIPE_SECRET_KEY` | `sk_test_...`（テスト）/ `sk_live_...`（本番）。**テストと本番で分ける** |
 | `STRIPE_WEBHOOK_SECRET` | `whsec_...`（Stripe の Webhook エンドポイントごとに違う） |
 | `PUBLIC_BASE_URL` | 公開URL 例 `https://xxxx.onrender.com`（決済後の戻り先。末尾の `/` なし） |
-| `ADMIN_PASSWORD` | 課金管理API用。`shooting-iraira-admin-mode` を設定すると、上位管理画面から課金アイテムを付与できる |
+| `ADMIN_PASSWORD` | 管理者パスワード（**必須。長いランダム文字列にする**）。未設定だと管理機能（スコア削除・AI学習リセット・課金アイテム付与）は使えない。上位管理画面にもこの値でログインする |
 | `ULTRA_PRICE_JPY` | 価格（円）。商品テーブルを**最初に作るときだけ**使う。既定 500。あとの変更は下の管理API |
 | `ULTRA_FREE_FOR_TESTING=1` | 誰でも遊べる（開発用）。**本番に付けない** |
 | `PAYMENTS_RETURN_PATH` | Stripe の決済後に戻すサイト内のパス（既定 `/play`）。`?purchase=success` / `?purchase=cancel` が付く |
@@ -256,7 +256,7 @@ Render の Web Service（`render.yaml`）。Build は `npm install`、Start は 
 5. 本番キーに替えるときは、キーと Webhook の `whsec_` の**両方**を本番のものにする。
 
 ### 管理画面
-`Shift+@` で開きます。`mint` は無敵・攻撃倍率のみ、`shooting-iraira-admin-mode` はそれに加えて体力調整、スコアボード、AI学習、課金アイテム付与を使えます。課金アイテム付与にはサーバーの `ADMIN_PASSWORD` を `shooting-iraira-admin-mode` に設定してください。
+`Shift+@` で開きます。`mint` は無敵・攻撃倍率のみ。サーバーの `ADMIN_PASSWORD` に設定した値でログインすると、それに加えて体力調整、スコアボード、AI学習、課金アイテム付与を使えます（この値はサーバーだけが持ち、コードには書かれていません。ローカルで試すときも `ADMIN_PASSWORD=好きな文字列 npm start` のように指定します）。
 
 ### 管理API（課金管理は `ADMIN_PASSWORD` を設定したときだけ。パスワードはリクエストの本文に入れる）
 価格は100円以上にしてください。Stripeアカウントの決済通貨がUSDの場合、50円では換算後にStripeの最低額を下回ることがあります。

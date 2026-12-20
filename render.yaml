@@ -7,3 +7,5 @@ services:
     envVars:
       - key: PAYMENTS_DISABLED
         value: "1"
+      - key: ADMIN_PASSWORD
+        sync: false

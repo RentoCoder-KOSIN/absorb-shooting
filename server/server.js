@@ -18,7 +18,7 @@
  *
  *    POST /api/scores/reset -> { ok: true, scores: [] }   body: { password }
  *      admin only: deletes ALL records. The password is checked here on the server
- *      (env ADMIN_PASSWORD; falls back to the same default as config.js).
+ *      (env ADMIN_PASSWORD; if it is not set, every admin route answers 403).
  *    POST /api/scores/delete -> { ok: true, deleted, scores: [top 10 of that mode] }   body: { password, mode, id }
  *      admin only: deletes ONE record (the `id` of a row of GET /api/scores). Same password check as reset.
  *
@@ -48,7 +48,11 @@ const MIN_CLEAR_MS = { hard: 60 * 1000, normal: 30 * 1000 }; // a real CLEAR can
 const POST_LIMIT = { max: 6, windowMs: 60 * 1000 }; // per IP
 const RESET_LIMIT = { max: 5, windowMs: 60 * 1000 }; // per IP (admin password guessing)
 const RL_LIMIT = { max: 12, windowMs: 60 * 1000 }; // per IP: uploads of what the boss learned
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "shooting-iraira-admin-mode";
+// Admin password: only from the environment. If it is not set, every admin route stays shut (no default).
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "";
+function adminOk(given) {
+    return ADMIN_PASSWORD !== "" && typeof given === "string" && safeEqual(given, ADMIN_PASSWORD);
+}
 
 /* ---------- 不適切ワードフィルター ---------- */
 // 日本語・英語の不適切表現（読み替え・変形もある程度カバー）
@@ -479,10 +483,7 @@ function createApp(store, rl, payments) {
                             error: "試行が多すぎます。少し待ってください",
                         });
                 const given = req.body && req.body.password;
-                if (
-                    typeof given !== "string" ||
-                    !safeEqual(given, ADMIN_PASSWORD)
-                )
+                if (!adminOk(given))
                     return res
                         .status(403)
                         .json({ error: "パスワードが違います" });
@@ -499,6 +500,22 @@ function createApp(store, rl, payments) {
         );
     }
 
+    // admin: is this password right? (the admin screen logs in through this, so no password is kept in the page)
+    app.post(
+        "/api/scores/admin-check",
+        express.json({ limit: "1kb" }),
+        (req, res) => {
+            if (rateLimited(req.ip, RESET_LIMIT, "reset"))
+                return res
+                    .status(429)
+                    .json({ error: "試行が多すぎます。少し待ってください" });
+            if (!adminOk(req.body && req.body.password))
+                return res.status(403).json({ error: "パスワードが違います" });
+            res.set("Cache-Control", "no-store");
+            res.json({ ok: true });
+        },
+    );
+
     // admin: delete every record
     app.post(
         "/api/scores/reset",
@@ -509,7 +526,7 @@ function createApp(store, rl, payments) {
                     .status(429)
                     .json({ error: "試行が多すぎます。少し待ってください" });
             const given = req.body && req.body.password;
-            if (typeof given !== "string" || !safeEqual(given, ADMIN_PASSWORD))
+            if (!adminOk(given))
                 return res.status(403).json({ error: "パスワードが違います" });
             try {
                 await store.clear();
@@ -535,7 +552,7 @@ function createApp(store, rl, payments) {
                     .status(429)
                     .json({ error: "試行が多すぎます。少し待ってください" });
             const { password, mode, id } = req.body || {};
-            if (typeof password !== "string" || !safeEqual(password, ADMIN_PASSWORD))
+            if (!adminOk(password))
                 return res.status(403).json({ error: "パスワードが違います" });
             if (!MODE_IDS.includes(mode) || !Number.isInteger(id) || id < 1)
                 return res.status(400).json({ error: "bad request" });

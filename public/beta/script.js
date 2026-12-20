@@ -447,11 +447,27 @@ function closeAdmin() {
     adminEl.hidden = true;
     if (document.activeElement) document.activeElement.blur();
 }
-function tryAdminLogin() {
-    if (adminPass.value === ADMIN_PASSWORD || adminPass.value === FULL_ADMIN_PASSWORD) {
+async function checkFullAdmin(pw) {
+    // the server is the only place that knows the real admin password
+    try {
+        const res = await fetch(SCORE_API + "/api/scores/admin-check", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ password: pw }),
+        });
+        return res.ok;
+    } catch (e) {
+        return false;
+    }
+}
+async function tryAdminLogin() {
+    const typed = adminPass.value;
+    const mint = typed === ADMIN_PASSWORD;
+    const full = !mint && typed !== "" && (await checkFullAdmin(typed));
+    if (mint || full) {
         adminAuthed = true;
-        fullAdminAuthed = adminPass.value === FULL_ADMIN_PASSWORD;
-        adminPassUsed = adminPass.value;
+        fullAdminAuthed = full;
+        adminPassUsed = typed;
         showAdminView();
     } else {
         adminMsg.textContent = "パスワードが違います";
