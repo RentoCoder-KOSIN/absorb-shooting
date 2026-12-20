@@ -1803,12 +1803,12 @@ function updateMinions() {
 }
 
 // 吸収ゲージ: Space（画面の「吸収」ボタン）を押している間は減り、押していないと自動で溜まる。
-// 空になると使えなくなり、ABSORB_ENERGY_UNLOCK まで溜まるとまた使える。AI は押しっぱなし
+// 空になると使えなくなり、ABSORB_ENERGY_UNLOCK まで溜まるとまた使える。AI は吸える弾が近いときだけ押す（ai.js）
 // 色反転（緑玉）の間は、吸える / 吸えないが逆になる。弾の見た目・吸収・観戦画面はすべてこれで決める
 const isSoft = (b) => (swapTimer > 0 ? !b.soft : b.soft);
 const bulletColor = (b) => (isSoft(b) ? BULLET_COLOR_SOFT : BULLET_COLOR_HARD);
 function updateAbsorbEnergy() {
-    const want = aiPlay || keys[" "] || absorbBtnId >= 0;
+    const want = aiPlay ? aiWantAbsorb : keys[" "] || absorbBtnId >= 0;
     if (absLocked && absEnergy >= ABSORB_ENERGY_MAX * ABSORB_ENERGY_UNLOCK) absLocked = false;
     absorbing = !!want && !absLocked && absEnergy > 0;
     if (absorbing) {
@@ -1854,8 +1854,8 @@ function fireUltimate() {
 
 function updateShots() {
     updateAbsorbEnergy();
-    // 放出: ボタン（Enter / 画面のボタン）を押している間、ストックを撃ち返す。AI は常に撃つ
-    const releasing = aiPlay || keys.enter || fireBtnId >= 0;
+    // 放出: ボタン（Enter / 画面のボタン）を押している間、ストックを撃ち返す。AI は奥義のとき・バリアが消えているときだけ撃つ（ai.js）
+    const releasing = aiPlay ? aiWantRelease : keys.enter || fireBtnId >= 0;
     const isFull = stock >= ABSORB_MAX_STOCK;
     if (isFull && !wasFull) {
         absMsg = { text: "奥義 READY！ Enter で一気に放出", t: 180 };

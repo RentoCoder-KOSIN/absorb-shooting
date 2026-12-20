@@ -4,6 +4,8 @@
  *  タイトル画面の「🤖 AIプレイ」(Pキー)から始めます。モードを選ぶと、あとはAIが遊びます。
  *    - 弾・レーザー・落ちてくる玉を先読みして避けます(ボスの弾は、ゲーム本体と同じ動きを数十フレーム先まで
  *      シミュレーションして、いちばん安全な動きを選びます)
+ *    - 水色の「吸える弾」は避けずに集めにいき(吸収ボタンは近くにあるときだけ押す)、ストックが満タンになったら奥義で撃ち返します。
+ *      ボスに傷を与えられるのは吸収して撃ち返した弾だけなので、これをしないとボスは倒せません
  *    - 玉の選択画面では、いちばん得な玉(赤 > 紫 > 青 > 橙 > 緑)をとりにいきます
  *    - ギャグ画面は、ちゃんとボタンを押して進めます
  *    - ゲームオーバー / クリアのあとは、少し待ってから同じモードで自動的にやり直します
@@ -29,6 +31,9 @@ let aiWait = 0; // frames until the next restart
 let aiGagWait = 0; // frames until the next gag button press
 let aiPrevAct = null; // the action chosen at the last planning (to avoid jitter)
 let aiPlanAt = -99; // frame of the last planning
+let aiWantAbsorb = true; // the AI "holds" the absorb button this frame (updateAbsorbEnergy() reads it)
+let aiWantRelease = true; // the AI "holds" the release button this frame (updateShots() reads it)
+let aiCanAbsorb = false; // soft bullets are safe to touch right now (gauge left, stock not full)
 
 /* ---- start / stop (called from script.js) ---- */
 // RL mode: by default the boss learns from the AI's play like from a human (AI_BOSS_LEARNS = false freezes it)
@@ -65,6 +70,10 @@ const AI_RANGE = 300; // only things this close to the player are simulated
 const AI_MARGIN = 14; // wish to stay at least this far from a bullet edge
 const AI_HIT = 1000; // cost of a hit
 const AI_PLAN_EVERY = 2; // plan every N frames
+const AI_SOFT_PULL = 0.05; // how strongly the AI is drawn to absorbable bullets (cost per px to the nearest one)
+const AI_SOFT_RANGE = 250; // absorbable bullets farther than this do not attract
+const AI_ABSORB_NEAR = ABSORB_RADIUS + 25; // press absorb when an absorbable bullet is this close (it moves before the check)
+const AI_ABSORB_MIN_ENERGY = 20; // keep a little gauge for the whole look-ahead (AI_T frames of draining)
 const AI_ACTS_FIRST = []; // the first move may also be slow (Shift) for fine dodging
 const AI_ACTS = [];
 for (const [dx, dy] of [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]]) {
@@ -74,7 +83,7 @@ for (const [dx, dy] of [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, 
     if (dx || dy) AI_ACTS_FIRST.push({ dx, dy, slow: true });
 }
 
-// Where bullets / beams will be in each of the next AI_T frames: { bul[t] = [x, y, r, ...], beam[t] = [[ax, ay, bx, by, halfWidth], ...] }
+// Where bullets / beams will be in each of the next AI_T frames: { bul[t] = [x, y, r, soft, ...], beam[t] = [[ax, ay, bx, by, halfWidth], ...] }
 function aiPredict() {
     const px = player.x,
         py = player.y;
@@ -110,7 +119,7 @@ function aiPredict() {
                 }
                 if (b.x > -20 && b.x < W + 20 && b.y > -20 && b.y < H + 20) {
                     next.push(b);
-                    rec.push(b.x, b.y, b.r);
+                    rec.push(b.x, b.y, b.r, isSoft(b) ? 1 : 0); // 4th value: 1 = can be absorbed
                 }
             }
             sim = next;
@@ -123,7 +132,7 @@ function aiPredict() {
             }
             for (const o of simOrbs) {
                 o.y += ORB_FALL_SPEED;
-                rec.push(o.x, o.y, ORB_PICK_R - PLAYER_HIT_R + 2); // an orb is something to avoid too
+                rec.push(o.x, o.y, ORB_PICK_R - PLAYER_HIT_R + 2, 0); // an orb is something to avoid too
             }
             P.bul.push(rec);
             const segs = [];
@@ -152,7 +161,8 @@ function aiFrameCost(P, t, x, y, vuln) {
     aiHitNow = false;
     const w = vuln ? 1 : 0.3;
     const bl = P.bul[t];
-    for (let i = 0; i < bl.length; i += 3) {
+    for (let i = 0; i < bl.length; i += 4) {
+        if (aiCanAbsorb && bl[i + 3]) continue; // absorbable: touching it just fills the stock
         const r = bl[i + 2] + PLAYER_HIT_R;
         const lim = r + AI_MARGIN;
         const dx = bl[i] - x;
@@ -195,9 +205,20 @@ function aiLeafCost(x, y) {
     return c;
 }
 
+// Being near the absorbable bullets (where they will be at the end of the look-ahead) is good: that is the only way to hurt the boss
+function aiSoftPull(P, x, y) {
+    if (!aiCanAbsorb || !P.soft.length) return 0;
+    let best = AI_SOFT_RANGE;
+    for (let i = 0; i < P.soft.length; i += 2) {
+        const d = Math.hypot(P.soft[i] - x, P.soft[i + 1] - y);
+        if (d < best) best = d;
+    }
+    return best * AI_SOFT_PULL;
+}
+
 function aiNode(P, depth, x, y, cost, hit, acts, best) {
     if (depth === AI_DEPTH) {
-        cost += aiLeafCost(x, y);
+        cost += aiLeafCost(x, y) + aiSoftPull(P, x, y);
         if (cost < best.cost) {
             best.cost = cost;
             best.act = acts[0];
@@ -230,7 +251,11 @@ function aiNode(P, depth, x, y, cost, hit, acts, best) {
 function aiPlanPlay() {
     if (frame - aiPlanAt >= AI_PLAN_EVERY || !aiPrevAct) {
         aiPlanAt = frame;
+        aiCanAbsorb = !absLocked && absEnergy >= AI_ABSORB_MIN_ENERGY && stock < ABSORB_MAX_STOCK;
         const P = aiPredict();
+        P.soft = [];
+        const last = P.bul[AI_T - 1];
+        for (let i = 0; i < last.length; i += 4) if (last[i + 3]) P.soft.push(last[i], last[i + 1]);
         const best = { cost: Infinity, act: AI_ACTS[0] };
         aiNode(P, 0, player.x, player.y, 0, false, [], best);
         aiPrevAct = best.act;
@@ -238,6 +263,16 @@ function aiPlanPlay() {
     aiMove.dx = aiPrevAct.dx;
     aiMove.dy = aiPrevAct.dy;
     aiMove.slow = aiPrevAct.slow;
+    // buttons: absorb only while an absorbable bullet is close (saves the gauge); release only for the ultimate
+    // (stock full: also wipes the minions and the barrier) or while the barrier is down and the boss can be hurt
+    aiWantAbsorb = false;
+    if (aiCanAbsorb)
+        for (const b of bullets)
+            if (b.delay <= 0 && isSoft(b) && Math.hypot(b.x - player.x, b.y - player.y) < AI_ABSORB_NEAR) {
+                aiWantAbsorb = true;
+                break;
+            }
+    aiWantRelease = stock >= ABSORB_MAX_STOCK || !barrier;
 }
 
 /* ---- the orb selection screen: walk to the best orb without touching the others ---- */
