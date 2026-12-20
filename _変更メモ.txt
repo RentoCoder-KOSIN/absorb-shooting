@@ -1,11 +1,17 @@
 【このzipの使い方】プロジェクトのルートに上書き展開してください。
   ※ 前回の shooting-changed.zip の内容も全部入っています（前回を適用していなくても、これ1つでOK）。
+  ※ site/ は入れていません（サイトは作り直したとのことなので、上書きしないため）。
 
-【手作業で削除するもの】(前回の分。まだ消していなければ)
+【手作業で削除するもの】(まだ消していなければ)
   public/absorb.html            ... 吸収シューティング単体ページ（廃止）
   public/beta/                  ... フォルダごと（中身は archive/beta/ へ移動済み）
   tools/ultra-test.js           ... archive/beta/tools/ へ移動済み
   tools/ultra-oracle.js         ... archive/beta/tools/ へ移動済み
+
+【新しいサイトに必要な手直し】(site/ はこちらでは触れていないので、お手数ですが)
+  /absorb  /beta  /beta#shop  へのリンクは、もう無い（404になる）ので、消してください。
+  ふたりで協力 → /play?coop=1   （昔の /coop も /play?coop=1 に転送されます）
+  「いろんな攻撃」は /beta ではなく、/play の練習モードで遊べます。
 
 【今回の追加・変更（ふたりで協力）】
   server/coop-sim.js   (新) 戦闘ルール（吸収・放出・奥義・雑魚の波・バリア・救助）
