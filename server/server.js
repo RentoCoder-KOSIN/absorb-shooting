@@ -401,7 +401,7 @@ function createApp(store, rl, payments) {
     ); // 紹介ページの css / js
     for (const f of [...FILES, "style.css"])
         app.get("/" + f, (req, res) => res.sendFile(path.join(PUBLIC_DIR, f)));
-    app.get("/favicon.ico", (req, res) => res.status(204).end());
+    app.get("/favicon.ico", (req, res) => res.sendFile(path.join(SITE_DIR, "icons", "favicon.ico")));
     // BGM / sound effects (audio/bgm/*.mp3, audio/se/*.mp3). Missing files simply answer 404 and the game stays silent
     app.use(
         "/audio",

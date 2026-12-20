@@ -1,0 +1,23 @@
+{
+  "name": "ABSORB",
+  "short_name": "ABSORB",
+  "description": "水色の弾を吸収して撃ち返す、理不尽ボスの弾幕シューティング",
+  "start_url": "/play",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#10101c",
+  "theme_color": "#10101c",
+  "lang": "ja",
+  "icons": [
+    {
+      "src": "/site/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/site/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
