@@ -1,13 +1,18 @@
 【このzipの使い方】プロジェクトのルートに上書き展開してください。
+  ※ 前回の shooting-changed.zip の内容も全部入っています（前回を適用していなくても、これ1つでOK）。
 
-【手作業で削除するもの】(zipでは削除を表せないため)
+【手作業で削除するもの】(前回の分。まだ消していなければ)
   public/absorb.html            ... 吸収シューティング単体ページ（廃止）
   public/beta/                  ... フォルダごと（中身は archive/beta/ へ移動済み）
   tools/ultra-test.js           ... archive/beta/tools/ へ移動済み
   tools/ultra-oracle.js         ... archive/beta/tools/ へ移動済み
 
-【追加】 archive/  （README.md と beta/ 一式）
-【変更】 public/{index.html,script.js,style.css,coop.js}  server/{server.js,payments.js,realtime.js}
-         site/index.html  tools/{smoke-test,absorb-test,payments-test}.js  README.md  CLAUDE.md
+【今回の追加・変更（ふたりで協力）】
+  server/coop-sim.js   (新) 戦闘ルール（吸収・放出・奥義・雑魚の波・バリア・救助）
+  server/coop.js       通信だけにした（60Hz計算 / 30Hz送信 / ping）
+  public/coop.js       画面（補間・手元で即移動・吸収/放出ボタン・通信ms表示）
+  public/index.html    協力画面の説明文
+  tools/coop-test.js   (新) ルールの検査 + Botの通しプレイ
+  README.md CLAUDE.md  説明を更新
 
 このメモ自体はプロジェクトに入れなくてOKです。

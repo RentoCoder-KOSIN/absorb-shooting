@@ -13,7 +13,7 @@ shooting-iraira/
 │  └─ audio/          BGM・効果音（bgm/ se/）
 ├─ site/              紹介ページ(Bootstrap)  /  で表示。css/ js/ img/(スクリーンショット)
 ├─ server/            ランキング・RL共有・観戦のサーバー（Node.js）
-│  └─ server.js  realtime.js  rlmodel.js  coop.js（協力の部屋）  payments.js（課金・今は停止中）
+│  └─ server.js  realtime.js  rlmodel.js  coop.js（協力の部屋・通信）  coop-sim.js（協力の戦闘ルール）  payments.js（課金・今は停止中）
 ├─ data/              サーバーのローカル保存（DATABASE_URL なしのとき）
 │  └─ rl-model.json   （scores.json はここに作られる。Git管理外）
 ├─ tools/             検証・訓練ツール（smoke-test / absorb-test / payments-test / train-rl / pull-rl）
@@ -28,7 +28,19 @@ shooting-iraira/
 
 ## ふたりで協力（`/play` のモード選択「ふたりで協力」）
 
-モード選択の「ふたりで協力」（または紹介ページの「友達とボス討伐」）から部屋を作り、招待リンクをSNSやメッセージで共有します。招待リンクは `/play?coop=1&room=XXXX`（昔の `/coop?room=XXXX` もここへ転送されます）。画面は `public/coop.js` が `index.html` の `#coop` を開くだけで、ゲーム本体とは独立しています（`Coop.open()` / `Coop.close()`）。2人が参加すると出撃でき、ボスのHP・弾・プレイヤー位置はサーバーが管理します。WASD / 矢印キーまたは画面ドラッグで移動し、攻撃は自動です。倒れた仲間に近づくと救助できます。
+モード選択の「ふたりで協力」（または紹介ページの「友達とボス討伐」）から部屋を作り、招待リンクをSNSやメッセージで共有します。招待リンクは `/play?coop=1&room=XXXX`（昔の `/coop?room=XXXX` もここへ転送されます）。画面は `public/coop.js` が `index.html` の `#coop` を開くだけで、ゲーム本体とは独立しています（`Coop.open()` / `Coop.close()`）。2人が参加すると出撃できます。
+
+**戦い方は /play と同じ吸収システム**です（ルールは `server/coop-sim.js`、数値は `/play` の `ABSORB_*` に合わせてあります）。
+- 自機は撃てません。**Space 長押し = 吸収**（水色の弾が近づくとストックになる。ピンクの弾は吸えない）、**Enter 長押し = 放出**（ストックを撃ち返す。満タンなら奥義）。スマホは画面右下の「吸収」「放出」ボタン。移動は WASD / 矢印キー / ドラッグ。
+- ボスはバリアで守られています。**雑魚を全滅させるとバリアが 8 秒（480フレーム）だけ消え**、その間だけボスにダメージが入ります。バリアが戻ると次の波（雑魚が増える）。
+- ストックと吸収ゲージは、ふたりそれぞれが持ちます。ゲージは吸収中だけ減り、空になると 1/3 まで戻るまで吸えません。
+- 倒れた仲間に近づくと救助できます（12 秒以内）。ふたりとも倒れたら終わりです。
+- 数値の調整は `coop-sim.js` の先頭の `T`（ボスの体力 `maxHp` など）。変えたら `node tools/coop-test.js` で、Botが2分前後でクリアできるか確認します。
+
+**ラグ対策**（通信の作りを変えるときは、これを壊さないこと）:
+- サーバーは 60 回/秒の固定間隔で計算し、**30 回/秒**で状態を送ります（WebSocket は `perMessageDeflate` なし・`setNoDelay`）。
+- 画面側は、自機を**手元で即座に動かして**その位置を送ります（サーバーはそこへ速さの上限つきで追いかける）。相手・弾・雑魚は届いた 2 つの状態の間を**補間**して描きます（約 60ms 遅れて見える代わりに滑らか）。
+- 画面右上に往復時間（ms）が出ます。これが大きいとき（200ms 以上）はサーバーの場所（Render の region）が遠いのが原因です。
 
 部屋はメモリ上にあり、サーバー再起動で終了します。協力レイドもWebSocketの部屋状態をメモリに保持するため、RenderではWebSocket接続を同じインスタンスに送る構成が必要です。
 
@@ -122,6 +134,7 @@ shooting-iraira/
 
 ```
 node tools/smoke-test.js            # 画面遷移を一通り動かして例外が出ないか確認（協力メニューも含む）
+node tools/coop-test.js             # ふたりで協力のルール（吸収・放出・バリア・奥義・救助）と、Botの通しプレイ
 node archive/beta/tools/ultra-test.js --oracle   # （アーカイブ）超理不尽モードの全1000技を作って動かし、予告を見るボットに避けさせる
 node tools/train-rl.js base  5      # 比較用: 理不尽モード(固定順)のボスで被弾率を測る
 node tools/train-rl.js fresh 5      # 学習前のボス(ランダム)で測る

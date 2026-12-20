@@ -47,6 +47,7 @@
 | --- | --- |
 | 構文チェック | `node --check public/script.js` / `node --check public/config.js` |
 | 画面遷移で例外が出ないか | `node tools/smoke-test.js`（協力メニューも含む） |
+| ふたりで協力のルール・バランス | `node tools/coop-test.js` |
 | （アーカイブ）超理不尽モードの全1000技 | `node archive/beta/tools/ultra-test.js` |
 | 吸収・放出・バリア・雑魚の波（/play の戦闘システム） | `node tools/absorb-test.js` |
 | 課金（アカウント・Webhook・返金・鍵）のサーバー側 | `node tools/payments-test.js` |
