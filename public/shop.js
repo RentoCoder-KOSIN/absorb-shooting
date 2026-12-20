@@ -7,7 +7,7 @@
         { label: "プライバシーポリシー", href: "/legal/privacy.html" },
         { label: "特定商取引法に基づく表記", href: "/legal/commerce.html" },
     ];
-    const state = { itemId: "", me: null, items: [], busy: false, message: "", tab: "login", waiting: false };
+    const state = { itemId: "", me: null, items: [], busy: false, message: "", tab: "login", waiting: false, view: "item" }; // view: "item" = one product / "catalog" = the shop list
     let overlay = null;
 
     async function api(method, path, body) {
@@ -26,6 +26,26 @@
     async function refresh() {
         state.me = await api("GET", "/api/auth/me");
         state.items = (await api("GET", "/api/items")).items;
+        ownedCache = state.me.owned || [];
+    }
+
+    /* ---- what this account owns (from the server) and the ship skin it wears (this browser only) ---- */
+    const SKIN_KEY = "shootingSkin";
+    const CATALOG_KINDS = ["skin", "pass"];
+    let ownedCache = [];
+    const readSkin = () => {
+        try { return localStorage.getItem(SKIN_KEY) || ""; } catch (_) { return ""; }
+    };
+    const writeSkin = (id) => {
+        try { id ? localStorage.setItem(SKIN_KEY, id) : localStorage.removeItem(SKIN_KEY); } catch (_) {}
+    };
+    // the skin id the game should draw: "" unless this account really owns the one that was picked
+    const skin = () => {
+        const id = readSkin();
+        return id && ownedCache.includes(id) ? id : "";
+    };
+    async function loadOwned() {
+        try { ownedCache = (await api("GET", "/api/items/mine")).owned || []; } catch (_) {}
     }
     const yen = (n) => "¥" + n.toLocaleString("ja-JP");
     const styles = {
@@ -54,7 +74,42 @@
         style: { ...styles.button, ...(secondary ? styles.secondary : {}), opacity: state.busy ? ".6" : "1" },
     });
 
+    function catalogView() {
+        const children = [
+            el("h2", { textContent: "ショップ", style: { margin: "0 0 4px" } }),
+            el("p", { textContent: "どれも買い切りです。ランキングや強さには影響しません。", style: styles.note }),
+        ];
+        const list = state.items.filter((entry) => CATALOG_KINDS.includes(entry.kind));
+        if (state.me && state.me.payments && state.me.payments.accounts === false) {
+            children.push(el("p", { textContent: "ただいまアカウントと購入の準備中です。", style: styles.error }));
+        } else if (!list.length && !state.busy) {
+            children.push(el("p", { textContent: "いま販売中の商品はありません。", style: styles.error }));
+        }
+        const wearing = skin();
+        for (const entry of list) {
+            const mine = !!(state.me && state.me.owned.includes(entry.id));
+            const row = el("div", { style: { borderTop: "1px solid #335", padding: "10px 0" } },
+                el("div", { textContent: entry.name + "　" + yen(entry.priceJpy), style: { fontWeight: "bold" } }),
+                el("div", { textContent: entry.description, style: styles.note }),
+            );
+            if (entry.kind === "skin" && mine) {
+                const on = wearing === entry.id;
+                row.append(button(on ? "装備中（はずす）" : "装備する", () => (writeSkin(on ? "" : entry.id), render()), !on));
+            } else if (mine) {
+                row.append(el("p", { textContent: "購入済みです。", style: { ...styles.note, color: "#8f8" } }));
+            } else {
+                row.append(button("購入する", () => open(entry.id)));
+            }
+            children.push(row);
+        }
+        if (state.message) children.push(el("p", { textContent: state.message, style: styles.error }));
+        children.push(el("p", { style: styles.note }, ...LEGAL_LINKS.map((link) => el("a", { href: link.href, target: "_blank", rel: "noopener", textContent: link.label, style: { color: "#9cf", marginRight: "12px" } }))));
+        children.push(button("閉じる", close, true));
+        return el("div", { style: styles.card }, ...children);
+    }
+
     function view() {
+        if (state.view === "catalog") return catalogView();
         const product = item();
         const children = [el("h2", { textContent: product ? product.name : "購入", style: { margin: "0 0 4px" } })];
         if (product && product.description) children.push(el("p", { textContent: product.description, style: styles.note }));
@@ -125,6 +180,7 @@
     async function open(itemId) {
         if (typeof itemId !== "string" || !/^[a-z0-9_-]{1,80}$/i.test(itemId)) throw new Error("商品IDが正しくありません。");
         state.itemId = itemId;
+        state.view = "item";
         if (!overlay) {
             overlay = el("div", { style: styles.overlay });
             for (const type of ["keydown", "keyup", "keypress"]) overlay.addEventListener(type, (event) => event.stopPropagation());
@@ -135,6 +191,34 @@
         render();
         await run(refresh);
     }
+    // the shop list (skins / 邪魔玉パス). The single-product screen above does the login and the Stripe part
+    async function openCatalog(returned) {
+        state.itemId = "";
+        state.view = "catalog";
+        if (!overlay) {
+            overlay = el("div", { style: styles.overlay });
+            for (const type of ["keydown", "keyup", "keypress"]) overlay.addEventListener(type, (event) => event.stopPropagation());
+            overlay.addEventListener("pointerdown", (event) => event.stopPropagation());
+            document.body.append(overlay);
+        }
+        state.message = returned === "cancel" ? "購入をキャンセルしました。" : "";
+        render();
+        await run(refresh);
+        if (returned === "success") {
+            // the Stripe webhook may arrive a moment after the browser: look again a few times
+            state.message = "決済を確認しています…";
+            render();
+            for (let attempt = 0; attempt < 5 && overlay && state.view === "catalog"; attempt++) {
+                await new Promise((resolve) => setTimeout(resolve, 2000));
+                try { await refresh(); } catch (_) {}
+                render();
+            }
+            if (overlay && state.view === "catalog") {
+                state.message = "反映されない場合は、少し待ってから開き直してください。";
+                render();
+            }
+        }
+    }
     function close() {
         if (overlay) overlay.remove();
         overlay = null;
@@ -144,8 +228,9 @@
         const query = new URLSearchParams(location.search);
         const result = query.get("purchase");
         const itemId = query.get("item");
-        if (!result || !itemId) return;
+        if (!result) return;
         history.replaceState(null, "", location.pathname);
+        if (!itemId) return openCatalog(result); // the checkout return address has no item id: show the shop
         await open(itemId);
         if (result === "cancel") {
             state.message = "購入をキャンセルしました。";
@@ -162,6 +247,9 @@
         render();
     }
 
-    window.PaymentsShop = { open, close, owns: (itemId) => state.me && state.me.owned.includes(itemId) };
-    document.addEventListener("DOMContentLoaded", () => afterCheckout().catch(() => {}));
+    window.PaymentsShop = { open, openCatalog, close, skin, owns: (itemId) => ownedCache.includes(itemId) };
+    document.addEventListener("DOMContentLoaded", () => {
+        loadOwned();
+        afterCheckout().catch(() => {});
+    });
 })();

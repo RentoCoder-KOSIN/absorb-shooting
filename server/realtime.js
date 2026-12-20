@@ -29,6 +29,7 @@ const MODE_IDS = ["hard", "normal", "rl"];
 // "i" is just the index of a line the player's own game already has.
 const MEDDLE_KINDS = new Set(["fake", "dark", "taunt"]);
 const MEDDLE_WATCHER_CD = 8000;
+const MEDDLE_PASS_CD = 3000; // a spectator who owns the 邪魔玉パス (meddle_pass). The same player is still protected by MEDDLE_TARGET_CD
 const MEDDLE_TARGET_CD = 2500;
 
 /* ---------- snapshot validation ---------- */
@@ -93,7 +94,7 @@ function sanitizeSnap(s) {
 }
 
 /* ---------- hub ---------- */
-function attach(server) {
+function attach(server, opts = {}) {
     const allowed = (process.env.ALLOWED_ORIGINS || "").split(",").map((x) => x.trim()).filter(Boolean);
     // noServer: several WebSocketServers can't share one http server with `path` (ws answers
     // 400 to every other path), so each one is routed by URL in the upgrade handler below
@@ -206,12 +207,13 @@ function attach(server) {
             const target = c.watching !== null ? clients.get(c.watching) : null;
             const idx = Number.isInteger(m.i) && m.i >= 0 && m.i <= 15 ? m.i : null; // out of range = rejected, not clamped
             if (!target || !isPlaying(target, now) || !MEDDLE_KINDS.has(m.k) || idx === null) return;
-            const wait = Math.max(c.meddleAt + MEDDLE_WATCHER_CD - now, target.meddleAt + MEDDLE_TARGET_CD - now, 0);
+            const cd = c.pass ? MEDDLE_PASS_CD : MEDDLE_WATCHER_CD;
+            const wait = Math.max(c.meddleAt + cd - now, target.meddleAt + MEDDLE_TARGET_CD - now, 0);
             if (wait > 0) return send(c, { t: "meddle", ok: false, wait });
             c.meddleAt = now;
             target.meddleAt = now;
             send(target, { t: "meddle", k: m.k, i: idx });
-            send(c, { t: "meddle", ok: true, wait: MEDDLE_WATCHER_CD });
+            send(c, { t: "meddle", ok: true, wait: cd });
         }
     }
 
@@ -220,7 +222,12 @@ function attach(server) {
         if (clients.size >= MAX_CONNECTIONS || (ipCount.get(ip) || 0) >= MAX_PER_IP) return ws.close(1013);
         ipCount.set(ip, (ipCount.get(ip) || 0) + 1);
 
-        const c = { id: nextId++, ws, ip, playing: null, watching: null, count: 0, windowStart: Date.now(), alive: true, meddleAt: 0 };
+        const c = { id: nextId++, ws, ip, playing: null, watching: null, count: 0, windowStart: Date.now(), alive: true, meddleAt: 0, pass: false };
+        // does this spectator own the 邪魔玉パス? (the session cookie travels with the WebSocket request; decided on the server only)
+        if (opts.ownedItems)
+            Promise.resolve(opts.ownedItems(req))
+                .then((owned) => (c.pass = owned.includes("meddle_pass")))
+                .catch(() => {});
         clients.set(c.id, c);
         send(c, { t: "hello", id: c.id });
         scheduleOnline();

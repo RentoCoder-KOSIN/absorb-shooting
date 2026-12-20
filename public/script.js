@@ -46,6 +46,7 @@ const watchBack = () => ({ x: 20, y: H - 46, w: 110, h: 30 });
 // settings screen (x follows the screen center): rows 0 = BGM volume, 1 = sound effect volume, 2 = mute (3 = back, keyboard only)
 const settingsBtn = () => ({ x: 20, y: H - 46, w: 110, h: 30 }); // on the title screen (bottom left)
 const aiBtn = () => ({ x: W - 130, y: H - 46, w: 110, h: 30 }); // on the title screen (bottom right): the AI plays (ai.js)
+const shopBtn = () => ({ x: 20, y: H - 82, w: 110, h: 30 }); // on the title screen (above the settings button): the shop (shop.js)
 const setRow = (i) => ({ x: CX - 150, y: 150 + i * 90, w: 300, h: 72 });
 const setTrack = (i) => {
     const r = setRow(i);
@@ -1263,6 +1264,8 @@ canvas.addEventListener("click", (e) => {
         openSettings();
     } else if (state === S.TITLE && inButton(p, aiBtn())) {
         aiOpen();
+    } else if (state === S.TITLE && window.PaymentsShop && inButton(p, shopBtn())) {
+        window.PaymentsShop.openCatalog(); // skins / 邪魔玉パス (shop.js)
     } else if (
         state === S.TITLE &&
         Net.available() &&
@@ -2687,7 +2690,15 @@ function drawAbsorbHud() {
         drawRoundBtn(releaseBtn(), fireBtnId >= 0 || keys.enter || pulse, "#ffd36b", full ? "奥義" : "放出", "Enter");
     }
 }
-function drawPlayer(color) {
+// 自機スキン（買い切り・見た目だけ）。持っているかどうかはサーバーが決める（shop.js の skin()）。色は弾の色（水色 / ピンク）と被らないものだけ
+const SKINS = { skin_gold: "#ffb84d", skin_lime: "#a6ff5e", skin_violet: "#b99aff" };
+function skinColor(color) {
+    if (color !== "#4df") return color; // 強化中の色（#fd3 / #f55 / #3c3）は、意味があるのでそのまま
+    const id = window.PaymentsShop ? window.PaymentsShop.skin() : "";
+    return SKINS[id] || color;
+}
+function drawPlayer(baseColor) {
+    const color = skinColor(baseColor);
     const { x, y } = player;
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
@@ -3471,6 +3482,14 @@ function drawOverlay() {
                 ctx.strokeStyle = "#6af";
                 ctx.strokeRect(ab.x, ab.y, ab.w, ab.h);
                 drawText("🤖 AIプレイ (P)", ab.x + ab.w / 2, ab.y + 21, 13, "#8cf");
+                if (window.PaymentsShop) {
+                    const hb = shopBtn();
+                    ctx.fillStyle = "#234";
+                    ctx.fillRect(hb.x, hb.y, hb.w, hb.h);
+                    ctx.strokeStyle = "#6af";
+                    ctx.strokeRect(hb.x, hb.y, hb.w, hb.h);
+                    drawText("🛒 ショップ", hb.x + hb.w / 2, hb.y + 21, 13, "#8cf");
+                }
             }
             if (Net.available() && Net.online !== null) {
                 const wb = watchBtn();

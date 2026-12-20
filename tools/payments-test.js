@@ -130,11 +130,11 @@ const hook = (t, body, opt = {}) => {
     return call(t.routes, "POST", "/api/stripe/webhook", { rawBody: s.raw, headers: { "stripe-signature": opt.header ?? s.header, origin: undefined } });
 };
 const completed = (t, sessionId, over = {}) =>
-    event("checkout.session.completed", { id: sessionId, payment_status: "paid", amount_total: 500, currency: "jpy", payment_intent: "pi_1", client_reference_id: "1", ...over });
+    event("checkout.session.completed", { id: sessionId, payment_status: "paid", amount_total: 300, currency: "jpy", payment_intent: "pi_1", client_reference_id: "1", ...over });
 const gateStatus = async (t, cookie) => {
     let passed = false;
     const res = { status: (c) => ((res.code = c), res), type: () => res, set: () => res, send: () => res };
-    await t.payments.gate("ultra_mode")({ headers: cookie ? { cookie } : {} }, res, () => (passed = true));
+    await t.payments.gate("skin_gold")({ headers: cookie ? { cookie } : {} }, res, () => (passed = true));
     return passed ? 200 : res.code;
 };
 
@@ -200,17 +200,20 @@ const gateStatus = async (t, cookie) => {
     {
         const t = setup();
         const items = await call(t.routes, "GET", "/api/items", {});
-        ok("items: 超理不尽モード is for sale with a server-side price", items.body.items.length === 1 && items.body.items[0].id === "ultra_mode" && items.body.items[0].priceJpy === 500 && items.body.items[0].owned === false);
-        let r = await call(t.routes, "POST", "/api/payments/checkout", { body: { itemId: "ultra_mode" } });
+        ok("items: the current items are for sale with server-side prices (skins 300 yen, 邪魔玉パス 500 yen)", items.body.items.map((i) => i.id).join() === "skin_gold,skin_lime,skin_violet,meddle_pass" && items.body.items.find((i) => i.id === "skin_gold").priceJpy === 300 && items.body.items.find((i) => i.id === "meddle_pass").priceJpy === 500 && items.body.items.every((i) => i.owned === false));
+        ok("items: the retired 超理不尽モード is not listed", !items.body.items.some((i) => i.id === "ultra_mode"));
+        let r = await call(t.routes, "POST", "/api/payments/checkout", { body: { itemId: "skin_gold" } });
         ok("checkout: needs a login", r.status === 401);
         const u = await registerUser(t);
         r = await call(t.routes, "POST", "/api/payments/checkout", { body: { itemId: "nope" }, cookie: u.cookie });
         ok("checkout: an unknown item is 404", r.status === 404);
-        r = await call(t.routes, "POST", "/api/payments/checkout", { body: { itemId: "ultra_mode", priceJpy: 1, amount: 1, price: 1 }, cookie: u.cookie });
+        r = await call(t.routes, "POST", "/api/payments/checkout", { body: { itemId: "ultra_mode" }, cookie: u.cookie });
+        ok("checkout: the retired 超理不尽モード cannot be bought any more", r.status === 404);
+        r = await call(t.routes, "POST", "/api/payments/checkout", { body: { itemId: "skin_gold", priceJpy: 1, amount: 1, price: 1 }, cookie: u.cookie });
         const form = t.stripe.calls[0] && t.stripe.calls[0].form;
         ok("checkout: ok, returns the Stripe url", r.status === 200 && /^https:\/\/checkout\.stripe\.test\//.test(r.body.url));
-        ok("checkout: the amount is the server's 500 yen, whatever the browser sent", form && form["line_items[0][price_data][unit_amount]"] === "500" && form["line_items[0][price_data][currency]"] === "jpy");
-        ok("checkout: the user and the purchase travel with the session", form["client_reference_id"] === "1" && form["metadata[purchase_id]"] === "1" && form["metadata[item_id]"] === "ultra_mode");
+        ok("checkout: the amount is the server's 300 yen, whatever the browser sent", form && form["line_items[0][price_data][unit_amount]"] === "300" && form["line_items[0][price_data][currency]"] === "jpy");
+        ok("checkout: the user and the purchase travel with the session", form["client_reference_id"] === "1" && form["metadata[purchase_id]"] === "1" && form["metadata[item_id]"] === "skin_gold");
         ok("checkout: the secret key is only in the Authorization header of the call to Stripe", t.stripe.calls[0].auth === "Bearer sk_test_x" && !JSON.stringify(r.body).includes("sk_test"));
         ok("checkout: return urls come from PUBLIC_BASE_URL, not from the request", form.success_url === "https://game.example/play?purchase=success" && form.cancel_url === "https://game.example/play?purchase=cancel");
         ok("checkout: before the webhook nothing is owned", (await call(t.routes, "GET", "/api/items/mine", { cookie: u.cookie })).body.owned.length === 0 && (await gateStatus(t, u.cookie)) === 403);
@@ -219,7 +222,7 @@ const gateStatus = async (t, cookie) => {
     {
         const t = setup();
         const u = await registerUser(t);
-        await call(t.routes, "POST", "/api/payments/checkout", { body: { itemId: "ultra_mode" }, cookie: u.cookie });
+        await call(t.routes, "POST", "/api/payments/checkout", { body: { itemId: "skin_gold" }, cookie: u.cookie });
         const session = "cs_test_1";
         let r = await hook(t, completed(t, session), { header: "t=1,v1=" + "0".repeat(64) });
         ok("webhook: a bad signature is 400 and grants nothing", r.status === 400 && (await gateStatus(t, u.cookie)) === 403);
@@ -233,13 +236,13 @@ const gateStatus = async (t, cookie) => {
         // the purchase above failed (mismatch): a new checkout, then the real payment
         const t2 = setup();
         const u2 = await registerUser(t2);
-        await call(t2.routes, "POST", "/api/payments/checkout", { body: { itemId: "ultra_mode" }, cookie: u2.cookie });
+        await call(t2.routes, "POST", "/api/payments/checkout", { body: { itemId: "skin_gold" }, cookie: u2.cookie });
         r = await hook(t2, completed(t2, "cs_test_1", { client_reference_id: "999" }));
         ok("webhook: a payment that belongs to another user grants nothing", r.body.result === "mismatch" && (await gateStatus(t2, u2.cookie)) === 403);
 
         const t3 = setup();
         const u3 = await registerUser(t3);
-        await call(t3.routes, "POST", "/api/payments/checkout", { body: { itemId: "ultra_mode" }, cookie: u3.cookie });
+        await call(t3.routes, "POST", "/api/payments/checkout", { body: { itemId: "skin_gold" }, cookie: u3.cookie });
         r = await hook(t3, completed(t3, "cs_unknown"));
         ok("webhook: a session we never made grants nothing", r.body.result === "unknown_session");
         const ev = completed(t3, "cs_test_1");
@@ -253,9 +256,9 @@ const gateStatus = async (t, cookie) => {
         ok("webhook: the same event twice is not processed twice", r.body.result === "duplicate_event" && t3.store._purchases.filter((p) => p.status === "paid").length === 1);
         r = await hook(t3, completed(t3, "cs_test_1"));
         ok("webhook: the same payment in a new event is 'already paid'", r.body.result === "already_paid");
-        r = await call(t3.routes, "POST", "/api/payments/checkout", { body: { itemId: "ultra_mode" }, cookie: u3.cookie });
+        r = await call(t3.routes, "POST", "/api/payments/checkout", { body: { itemId: "skin_gold" }, cookie: u3.cookie });
         ok("checkout: an owner cannot buy it again", r.status === 409);
-        ok("items/mine: lists the item after the purchase", (await call(t3.routes, "GET", "/api/items/mine", { cookie: u3.cookie })).body.owned.join() === "ultra_mode");
+        ok("items/mine: lists the item after the purchase", (await call(t3.routes, "GET", "/api/items/mine", { cookie: u3.cookie })).body.owned.join() === "skin_gold");
 
         // refunds
         r = await hook(t3, event("charge.refunded", { payment_intent: "pi_1", refunded: false }));
@@ -263,12 +266,12 @@ const gateStatus = async (t, cookie) => {
         r = await hook(t3, event("charge.refunded", { payment_intent: "pi_1", refunded: true }));
         ok("refund: a full refund takes the item away", r.body.result === "revoked" && (await gateStatus(t3, u3.cookie)) === 403);
         ok("refund: the purchase is kept (status refunded), not deleted", t3.store._purchases.length === 1 && t3.store._purchases[0].status === "refunded");
-        ok("refund: it can be bought again afterwards", (await call(t3.routes, "POST", "/api/payments/checkout", { body: { itemId: "ultra_mode" }, cookie: u3.cookie })).status === 200);
+        ok("refund: it can be bought again afterwards", (await call(t3.routes, "POST", "/api/payments/checkout", { body: { itemId: "skin_gold" }, cookie: u3.cookie })).status === 200);
 
         // a dispute
         const t4 = setup();
         const u4 = await registerUser(t4);
-        await call(t4.routes, "POST", "/api/payments/checkout", { body: { itemId: "ultra_mode" }, cookie: u4.cookie });
+        await call(t4.routes, "POST", "/api/payments/checkout", { body: { itemId: "skin_gold" }, cookie: u4.cookie });
         await hook(t4, completed(t4, "cs_test_1", { payment_intent: "pi_9" }));
         r = await hook(t4, event("charge.dispute.created", { payment_intent: "pi_9" }));
         ok("dispute: a chargeback takes the item away", r.body.result === "revoked" && (await gateStatus(t4, u4.cookie)) === 403);
@@ -276,16 +279,16 @@ const gateStatus = async (t, cookie) => {
         // a payment method that pays later
         const t5 = setup();
         const u5 = await registerUser(t5);
-        await call(t5.routes, "POST", "/api/payments/checkout", { body: { itemId: "ultra_mode" }, cookie: u5.cookie });
+        await call(t5.routes, "POST", "/api/payments/checkout", { body: { itemId: "skin_gold" }, cookie: u5.cookie });
         await hook(t5, completed(t5, "cs_test_1", { payment_status: "unpaid" }));
-        r = await hook(t5, event("checkout.session.async_payment_succeeded", { id: "cs_test_1", payment_status: "paid", amount_total: 500, currency: "jpy", payment_intent: "pi_a", client_reference_id: "1" }));
+        r = await hook(t5, event("checkout.session.async_payment_succeeded", { id: "cs_test_1", payment_status: "paid", amount_total: 300, currency: "jpy", payment_intent: "pi_a", client_reference_id: "1" }));
         ok("async payment: granted only when Stripe says it succeeded", r.body.result === "granted" && (await gateStatus(t5, u5.cookie)) === 200);
 
         // double payment (two tabs)
         const t6 = setup();
         const u6 = await registerUser(t6);
-        await call(t6.routes, "POST", "/api/payments/checkout", { body: { itemId: "ultra_mode" }, cookie: u6.cookie });
-        await call(t6.routes, "POST", "/api/payments/checkout", { body: { itemId: "ultra_mode" }, cookie: u6.cookie });
+        await call(t6.routes, "POST", "/api/payments/checkout", { body: { itemId: "skin_gold" }, cookie: u6.cookie });
+        await call(t6.routes, "POST", "/api/payments/checkout", { body: { itemId: "skin_gold" }, cookie: u6.cookie });
         await hook(t6, completed(t6, "cs_test_1", { payment_intent: "pi_a" }));
         r = await hook(t6, completed(t6, "cs_test_2", { payment_intent: "pi_b" }));
         ok("double payment: the item is not granted twice, and it is flagged for a refund", r.body.result === "granted_duplicate" && t6.store._purchases[1].note === "duplicate payment" && (await gateStatus(t6, u6.cookie)) === 200);
@@ -302,25 +305,25 @@ const gateStatus = async (t, cookie) => {
     {
         const t = setup();
         const u = await registerUser(t);
-        let r = await call(t.routes, "POST", "/api/admin/grant", { body: { password: "wrong", username: "player1", itemId: "ultra_mode" } });
+        let r = await call(t.routes, "POST", "/api/admin/grant", { body: { password: "wrong", username: "player1", itemId: "skin_gold" } });
         ok("admin: a wrong password is 403", r.status === 403 && (await gateStatus(t, u.cookie)) === 403);
-        r = await call(t.routes, "POST", "/api/admin/grant", { body: { password: "admin-pass", username: "player1", itemId: "ultra_mode" } });
+        r = await call(t.routes, "POST", "/api/admin/grant", { body: { password: "admin-pass", username: "player1", itemId: "skin_gold" } });
         ok("admin: grant gives the item (recorded as a 0 yen purchase)", r.body.ok && (await gateStatus(t, u.cookie)) === 200 && t.store._purchases[0].amountJpy === 0);
-        r = await call(t.routes, "POST", "/api/admin/item", { body: { password: "admin-pass", itemId: "ultra_mode", priceJpy: 50 } });
+        r = await call(t.routes, "POST", "/api/admin/item", { body: { password: "admin-pass", itemId: "skin_gold", priceJpy: 50 } });
         ok("admin: a price under 100 yen is refused (allows for Stripe USD settlement minimum)", r.status === 400);
-        r = await call(t.routes, "POST", "/api/admin/item", { body: { password: "admin-pass", itemId: "ultra_mode", priceJpy: 800 } });
+        r = await call(t.routes, "POST", "/api/admin/item", { body: { password: "admin-pass", itemId: "skin_gold", priceJpy: 800 } });
         ok("admin: the price can be changed", r.body.item.priceJpy === 800 && (await call(t.routes, "GET", "/api/items", {})).body.items[0].priceJpy === 800);
-        r = await call(t.routes, "POST", "/api/admin/item", { body: { password: "admin-pass", itemId: "ultra_mode", active: false } });
-        ok("admin: a product can be taken off sale", (await call(t.routes, "GET", "/api/items", {})).body.items.length === 0);
+        r = await call(t.routes, "POST", "/api/admin/item", { body: { password: "admin-pass", itemId: "skin_gold", active: false } });
+        ok("admin: a product can be taken off sale", !(await call(t.routes, "GET", "/api/items", {})).body.items.some((i) => i.id === "skin_gold"));
         const noPw = setup({ ADMIN_PASSWORD: "" });
-        r = await call(noPw.routes, "POST", "/api/admin/grant", { body: { password: "mint", username: "x", itemId: "ultra_mode" } });
+        r = await call(noPw.routes, "POST", "/api/admin/grant", { body: { password: "mint", username: "x", itemId: "skin_gold" } });
         ok("admin: with no ADMIN_PASSWORD set the admin API is off (the ranking's default 'mint' does not work here)", r.status === 503);
     }
     /* ---- shop switched off / test flag ---- */
     {
         const t = setup({ STRIPE_SECRET_KEY: "" });
         const u = await registerUser(t);
-        let r = await call(t.routes, "POST", "/api/payments/checkout", { body: { itemId: "ultra_mode" }, cookie: u.cookie });
+        let r = await call(t.routes, "POST", "/api/payments/checkout", { body: { itemId: "skin_gold" }, cookie: u.cookie });
         ok("no Stripe key: accounts work, checkout is 503", u.status === 200 && r.status === 503);
         r = await hook(t, completed(t, "cs_test_1"));
         ok("no Stripe key: the webhook is 503", r.status === 503);
@@ -332,7 +335,7 @@ const gateStatus = async (t, cookie) => {
         const off = createPayments({ store: null, env: {}, log: { error() {}, warn() {} } });
         const res = { status: (c) => ((res.code = c), res), type: () => res, set: () => res, send: () => res };
         let passed = false;
-        await off.gate("ultra_mode")({ headers: {} }, res, () => (passed = true));
+        await off.gate("skin_gold")({ headers: {} }, res, () => (passed = true));
         ok("no database: the gate is shut (fail closed)", !passed && res.code === 403);
     }
     /* ---- no database / a live key on a memory store ---- */
@@ -357,7 +360,7 @@ const gateStatus = async (t, cookie) => {
         const { app, express, routes } = makeApp();
         payments.register(app, { express, rateLimited: () => false });
         const u = await call(routes, "POST", "/api/auth/register", { body: { username: "player1", password: "correct horse" } });
-        const r = await call(routes, "POST", "/api/payments/checkout", { body: { itemId: "ultra_mode" }, cookie: cookieOf(u) });
+        const r = await call(routes, "POST", "/api/payments/checkout", { body: { itemId: "skin_gold" }, cookie: cookieOf(u) });
         ok("stripe error: the user gets a 500 and the pending purchase is marked failed", r.status === 500 && store._purchases[0].status === "failed");
     }
     console.log(failed ? "\nFAILED (" + failed + ")" : "\nALL OK");

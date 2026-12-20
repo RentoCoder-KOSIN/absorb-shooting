@@ -369,6 +369,7 @@ function createApp(store, rl, payments) {
         "net.js",
         "audio.js",
         "ai.js",
+        "shop.js", // 購入画面・ショップ（スキン / 邪魔玉パス）
         "coop.js", // ふたりで協力（/play のメニューから開く画面）
     ];
     app.get("/", (req, res) => res.sendFile(path.join(SITE_DIR, "index.html"))); // 紹介ページ
@@ -610,7 +611,7 @@ async function main() {
             .catch((err) => console.warn("[rl] save failed:", err.message))
             .finally(() => process.exit(0));
     });
-    require("./realtime.js").attach(server); // WebSocket: online count + spectating
+    require("./realtime.js").attach(server, { ownedItems: payments ? payments.ownedItems : null }); // WebSocket: online count + spectating
     require("./coop.js").attach(server); // WebSocket: co-op boss raid
     // any other upgrade request: close it instead of leaving the socket hanging
     server.on("upgrade", (req, socket) => {

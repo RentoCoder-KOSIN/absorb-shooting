@@ -188,7 +188,20 @@ audio/
 
 Render の Web Service（`render.yaml`）。Build は `npm install`、Start は `npm start`（= `node server/server.js`）。
 
-## 課金（買い切り）― 今は停止中。サーバー側だけ残してある
+## ショップ（自機スキン・邪魔玉パス）― 買い切り。`PAYMENTS_DISABLED=1` の間は停止中
+
+タイトル画面の「🛒 ショップ」（`public/shop.js`）から買う。商品は `server/payment-items.js` に書く（サーバー起動時に `game_items` へ**追加**される。既にある行は上書きされない。価格の変更は管理API `POST /api/admin/item`）。
+
+| 商品ID | 中身 | 価格 | 鍵をかけている場所 |
+| --- | --- | --- | --- |
+| `skin_gold` `skin_lime` `skin_violet` | 自機の色（見た目だけ。弾の色と被らない色） | 300円 | 持っているかはサーバー（`/api/items/mine`）。**装備の選択はこのブラウザだけ**（`localStorage`）。自分の画面にだけ出て、観戦者には送らない |
+| `meddle_pass` | 観戦中に偽玉・暗闇・煽りを送れる間隔が 8秒 → 3秒（同じプレイヤーへは、人数に関係なく 2.5秒に1回まで） | 500円 | **サーバー**（`server/realtime.js`。WebSocket 接続のセッション Cookie から持ち主を判定） |
+
+- 超理不尽モード（`ultra_mode`）は `RETIRED_ITEM_IDS` に入れてあり、一覧に出ず、買えない（持っている人の履歴は残る）。
+- ランキングや強さに効くものは売らない。
+- 出す前に: `site/legal/commerce.html` の【…を記入】を埋める。`render.yaml` の `PAYMENTS_DISABLED=1` を外す。Stripe の環境変数を設定する。`node tools/payments-test.js` を通す。
+
+## 課金の仕組み（買い切り共通）
 
 > 超理不尽モードの販売はやめ、ゲーム側の入口（`/beta`・購入画面）は `archive/` に移した。サーバーの課金（`server/payments.js`）は消していない。**付け直す手順は `archive/README.md`**。以下は仕組みの説明。
 

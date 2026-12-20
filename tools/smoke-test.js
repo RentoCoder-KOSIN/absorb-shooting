@@ -278,6 +278,17 @@ const t = vm.runInContext(`(function () {
         ok("coop: the AI cannot open it", opened === 1);
         drawAll(); modeIdx = COOP_IDX; drawAll();
         ok("mode buttons fit the screen (5 buttons)", modeBtn(4).y + modeBtn(4).h <= 550);
+
+    // ship skins (shop.js tells which one the account owns; the colours of power-ups stay as they are)
+    ok("skin: no shop.js = the normal colour", skinColor("#4df") === "#4df");
+    window.PaymentsShop = { skin: () => "skin_gold" };
+    ok("skin: an owned skin changes the normal colour only", skinColor("#4df") === SKINS.skin_gold && skinColor("#fd3") === "#fd3" && skinColor("#f55") === "#f55");
+    window.PaymentsShop = { skin: () => "skin_unknown" };
+    ok("skin: an unknown id falls back to the normal colour", skinColor("#4df") === "#4df");
+    window.PaymentsShop = { skin: () => "skin_lime", openCatalog() {} };
+    drawAll(); // the title screen with the shop button
+    ok("shop button: on the title screen, clear of the settings button", (() => { const a = shopBtn(), b = settingsBtn(); return a.y + a.h <= b.y && a.x >= 0 && a.x + a.w <= W; })());
+    delete window.PaymentsShop;
         resetGame();
     }
 

@@ -42,6 +42,8 @@ const AUTH_LIMIT = { max: 10, windowMs: 60 * 1000 }; // per IP
 const CHECKOUT_LIMIT = { max: 8, windowMs: 60 * 1000 }; // per IP
 const WEBHOOK_TOLERANCE_S = 300;
 
+const { PAYMENT_ITEMS, RETIRED_ITEM_IDS } = require("./payment-items.js");
+
 const ITEM_SEEDS = (env) => [
     {
         id: "ultra_mode",
@@ -50,6 +52,7 @@ const ITEM_SEEDS = (env) => [
         kind: "mode",
         price_jpy: Math.max(MIN_PRICE_JPY, Number(env.ULTRA_PRICE_JPY) || 500),
     },
+    ...PAYMENT_ITEMS.map((it) => ({ ...it, price_jpy: Math.max(MIN_PRICE_JPY, it.price_jpy) })),
 ];
 
 /* ---------- passwords / tokens ---------- */
@@ -594,7 +597,7 @@ function createPayments({ store, env = process.env, fetchImpl = globalThis.fetch
             if (!store) return res.json({ items: [], payments: status });
             const user = await sessionUser(req);
             const owned = user ? await store.ownedItemIds(user.id) : [];
-            const items = (await store.listItems()).map((i) => ({ id: i.id, name: i.name, description: i.description, kind: i.kind, priceJpy: i.priceJpy, owned: owned.includes(i.id) }));
+            const items = (await store.listItems()).filter((i) => !RETIRED_ITEM_IDS.includes(i.id)).map((i) => ({ id: i.id, name: i.name, description: i.description, kind: i.kind, priceJpy: i.priceJpy, owned: owned.includes(i.id) }));
             res.json({ items, payments: status });
         }));
 
@@ -610,7 +613,7 @@ function createPayments({ store, env = process.env, fetchImpl = globalThis.fetch
             if (!user) return res.status(401).json({ error: "ログインしてください" });
             const itemId = req.body && req.body.itemId;
             const item = typeof itemId === "string" ? await store.getItem(itemId) : null;
-            if (!item || !item.active) return res.status(404).json({ error: "商品が見つかりません" });
+            if (!item || !item.active || RETIRED_ITEM_IDS.includes(item.id)) return res.status(404).json({ error: "商品が見つかりません" });
             if ((await store.ownedItemIds(user.id)).includes(item.id)) return res.status(409).json({ error: "購入済みです" });
             if (!Number.isInteger(item.priceJpy) || item.priceJpy < MIN_PRICE_JPY) {
                 return res.status(400).json({ error: `この商品の価格では決済できません。${MIN_PRICE_JPY}円以上に設定してください。` });
@@ -688,7 +691,12 @@ function createPayments({ store, env = process.env, fetchImpl = globalThis.fetch
             res.json({ ok: true, item });
         }));
     }
-    return { enabled, free, gate, register, handleEvent, sessionUser };
+    // the items this request's logged-in user owns (the WebSocket hub uses it for the 邪魔玉パス; [] when logged out)
+    async function ownedItems(req) {
+        const user = await sessionUser(req);
+        return user && store ? store.ownedItemIds(user.id) : [];
+    }
+    return { enabled, free, gate, register, handleEvent, sessionUser, ownedItems };
 }
 
 module.exports = {
