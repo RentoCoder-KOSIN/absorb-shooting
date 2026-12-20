@@ -1,5 +1,5 @@
 /* ============================================================================
- *  script.js - 世界一むずかしいゲームを作ろうとしたら理不尽なゲームができた  (engine)
+ *  script.js - ABSORB  (engine)
  *
  *  Game loop, input, drawing. You rarely need to edit this file.
  *  All numbers / bullets / patterns / texts are in config.js (loaded before this file):

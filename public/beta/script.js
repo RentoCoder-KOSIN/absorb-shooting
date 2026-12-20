@@ -1,5 +1,5 @@
 /* ============================================================================
- *  script.js - 世界一むずかしいゲームを作ろうとしたら理不尽なゲームができた  (engine)
+ *  script.js - ABSORB  (engine)
  *
  *  Game loop, input, drawing. You rarely need to edit this file.
  *  All numbers / bullets / patterns / texts are in config.js (loaded before this file):
@@ -2880,11 +2880,10 @@ function drawOverlay() {
             ctx.font = "72px serif";
             ctx.textAlign = "center";
             ctx.fillText("👿", CX, 268);
-            drawText("世界一むずかしいゲームを", CX, 312, 26, "#fff");
-            drawText("作ろうとしたら", CX, 342, 26, "#fff");
-            drawText("理不尽なゲームができた", CX, 388, 36, "#f55");
+            drawText("まだ避けてるの？今の時代は", CX, 330, 24, "#fff");
+            drawText("ABSORB", CX, 388, 56, "#f55");
             drawText(
-                "難しいんじゃない。イライラするだけ。",
+                "吸って、撃ち返せ。",
                 CX,
                 426,
                 15,

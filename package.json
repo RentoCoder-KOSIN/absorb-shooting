@@ -2,7 +2,7 @@
   "name": "irritating-game",
   "version": "1.0.0",
   "private": true,
-  "description": "世界一むずかしいゲームを作ろうとしたら理不尽なゲームができた (game + ranking server)",
+  "description": "ABSORB (game + ranking server)",
   "main": "server/server.js",
   "scripts": {
     "start": "node server/server.js"

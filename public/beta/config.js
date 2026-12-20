@@ -140,7 +140,7 @@ const GAMEOVER_TAUNTS = [
 ];
 
 /* ============================================================================
- *  config.js - 世界一むずかしいゲームを作ろうとしたら理不尽なゲームができた  (game values / bullets / patterns)
+ *  config.js - ABSORB  (game values / bullets / patterns)
  *
  *  Edit THIS file to change how the game feels. script.js (the engine) reads it.
  *  This file must be loaded BEFORE script.js (see index.html).

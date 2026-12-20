@@ -937,21 +937,21 @@ const Art = (() => {
         boss(ctx, { x: CX, y: ey + Math.sin(t * 0.03) * 4, form, frame: t, scale: 1.0, lookX: Math.sin(t * 0.02), lookY: 0.3 });
         orbit(true);
         // title text
-        glowText(ctx, "世界一むずかしいゲームを作ろうとしたら", CX, 370, 16, { fill: "#c3cdf5", spacing: 1.5, glow: "#5a6cc8", blur: 8 });
+        glowText(ctx, "まだ避けてるの？今の時代は", CX, 364, 16, { fill: "#c3cdf5", spacing: 1.5, glow: "#5a6cc8", blur: 8 });
         const glitch = t % 200 < 5;
-        const main = "理不尽なゲームができた";
+        const main = "ABSORB";
         if (glitch) {
-            glowText(ctx, main, CX - 4, 420, 35, { fill: "rgba(0,255,255,.7)" });
-            glowText(ctx, main, CX + 4, 420, 35, { fill: "rgba(255,0,80,.7)" });
+            glowText(ctx, main, CX - 4, 426, 56, { fill: "rgba(0,255,255,.7)", spacing: 6 });
+            glowText(ctx, main, CX + 4, 426, 56, { fill: "rgba(255,0,80,.7)", spacing: 6 });
         }
         ctx.save();
-        const tg = ctx.createLinearGradient(0, 394, 0, 426);
+        const tg = ctx.createLinearGradient(0, 390, 0, 436);
         tg.addColorStop(0, "#fff4dc");
         tg.addColorStop(0.5, "#ff9a52");
         tg.addColorStop(1, "#ff2e63");
-        glowText(ctx, main, CX, 420, 35, { fill: tg, stroke: "#2a0612", strokeW: 7, glow: st.glow, blur: 20 });
+        glowText(ctx, main, CX, 426, 56, { fill: tg, stroke: "#2a0612", strokeW: 8, glow: st.glow, blur: 22, spacing: 6 });
         ctx.restore();
-        const sub = "難しいんじゃない。イライラするだけ。";
+        const sub = "吸って、撃ち返せ。";
         glowText(ctx, sub, CX, 449, 14, { fill: "#8f9ad0", spacing: 1 });
         ctx.strokeStyle = "rgba(143,154,208,.35)";
         ctx.lineWidth = 1;

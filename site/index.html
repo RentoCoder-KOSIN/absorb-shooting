@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>世界一むずかしいゲームを作ろうとしたら理不尽なゲームができた</title>
+<title>ABSORB｜吸収して撃ち返す、理不尽ボスの弾幕シューティング</title>
+<meta name="description" content="まだ避けてるの？今の時代は吸収でしょ。水色の弾を吸収して撃ち返す、理不尽ボスの弾幕シューティング。ブラウザですぐ遊べます。">
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -14,12 +15,13 @@
 <header class="site-header">
 <div class="container py-3">
   <nav class="navbar navbar-expand-md px-0">
-    <a class="navbar-brand fw-bold" href="#top">世界一むずかしいゲームを作ろうとしたら理不尽なゲームができた</a>
+    <a class="navbar-brand fw-bold" href="#top">ABSORB</a>
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav" aria-controls="nav" aria-expanded="false" aria-label="メニューを開く">
       <span class="navbar-toggler-icon"></span>
     </button>
     <div class="collapse navbar-collapse justify-content-end" id="nav">
       <ul class="navbar-nav align-items-md-center gap-md-3">
+        <li class="nav-item"><a class="nav-link" href="#absorb">吸収</a></li>
         <li class="nav-item"><a class="nav-link" href="#about">ゲーム紹介</a></li>
         <li class="nav-item"><a class="nav-link" href="/play?coop=1">ふたりで協力</a></li>
         <li class="nav-item"><a class="nav-link" href="#details">詳細説明</a></li>
@@ -36,9 +38,9 @@
   <section class="container hero py-5">
     <div class="row align-items-center g-5">
       <div class="col-lg-5">
-        <span class="badge-outline mb-4 d-inline-block">学生向けゲーム</span>
-        <h1 class="display-title mb-4">初見は理不尽。<br>覚えれば勝てる。</h1>
-        <p class="lead text-muted mb-4">効果の分からない5色の玉を選んで、理不尽なボスの弾幕に挑む。ブラウザですぐ遊べるシューティングです。</p>
+        <span class="badge-outline mb-4 d-inline-block">避けるだけの時代は終わり</span>
+        <h1 class="display-title mb-4">まだ避けてるの？<br>今の時代は吸収でしょ。</h1>
+        <p class="lead text-muted mb-4">初見は理不尽。覚えれば勝てる。水色の弾は避けずに吸収して、ボスに撃ち返そう。効果の分からない5色の玉を選んで挑む、ブラウザですぐ遊べるシューティングです。</p>
         <div class="d-flex flex-wrap gap-3">
           <a class="btn btn-accent btn-lg" href="/play">今すぐ遊ぶ</a>
           <a class="btn btn-outline-dark btn-lg" href="/play?coop=1">友達とボス討伐</a>
@@ -48,6 +50,17 @@
       <div class="col-lg-7">
         <img class="shot" src="/site/img/title.png" width="1310" height="635" alt="ゲームのタイトル画面。左上にランキング、中央にタイトルとスタート案内が表示されている">
       </div>
+    </div>
+  </section>
+
+  <section class="container py-6" id="absorb">
+    <p class="eyebrow">ABSORB</p>
+    <h2 class="section-title">避けるより、吸って撃ち返す。</h2>
+    <p class="lead text-muted mb-5 narrow">自機は撃てません。弾幕の中の水色の弾を吸収して、そのままボスへ撃ち返すのがこのゲームの攻撃です。逃げ回るだけでは、ボスは倒せません。</p>
+    <div class="row g-4">
+      <div class="col-md-4"><div class="card-flat h-100"><span class="num">01</span><h3>吸収する</h3><p class="text-muted mb-0">Space長押しで水色の弾を吸い込みます。スマホは画面右下の「吸収」ボタンです。</p></div></div>
+      <div class="col-md-4"><div class="card-flat h-100"><span class="num">02</span><h3>ゲージを見る</h3><p class="text-muted mb-0">吸収中はゲージが減り、空になると充電が終わるまで使えません。吸いどころの見極めが勝負です。</p></div></div>
+      <div class="col-md-4"><div class="card-flat h-100"><span class="num">03</span><h3>撃ち返す</h3><p class="text-muted mb-0">Enter長押し、または「放出」ボタンで撃ち返します。避けて、吸って、返す。それが今の遊び方です。</p></div></div>
     </div>
   </section>
 
@@ -62,11 +75,11 @@
     <div class="container">
       <p class="eyebrow">ABOUT</p>
       <h2 class="section-title">ゲームの紹介</h2>
-      <p class="lead text-muted mb-5 narrow">操作はWASD(または矢印キー)。最初は何が起きているか分からなくても、攻撃の順番や玉の効果を覚えるほど先へ進めます。理不尽モード、通常モード、ボスAIが学習するRLモード、練習モードから選べます。ほかの人のプレイをリアルタイムで観戦したり、AIが遊ぶ様子を眺めたりもできます。</p>
+      <p class="lead text-muted mb-5 narrow">操作はWASD(または矢印キー)と、水色の弾を吸収するSpace。最初は何が起きているか分からなくても、攻撃の順番や玉の効果を覚えるほど先へ進めます。理不尽モード、通常モード、ボスAIが学習するRLモード、練習モードから選べます。ほかの人のプレイをリアルタイムで観戦したり、AIが遊ぶ様子を眺めたりもできます。</p>
       <div class="row g-4">
         <div class="col-md-4"><div class="card-flat h-100">
           <img class="shot shot-card" src="/site/img/orbs.png" width="1312" height="601" alt="色玉の選択画面。橙・赤・青・緑・紫の5つの玉が並んでいる" loading="lazy">
-          <span class="num">01</span><h3>理不尽モード</h3><p class="text-muted mb-0">全7形態のボスが、初見では避けられない攻撃を仕掛けてきます。覚えれば、ちゃんと攻略できる設計です。</p>
+          <span class="num">01</span><h3>理不尽モード</h3><p class="text-muted mb-0">全7形態のボスが、初見では避けられない攻撃を仕掛けてきます。避けて、吸収して、撃ち返せば、ちゃんと攻略できる設計です。</p>
         </div></div>
         <div class="col-md-4"><div class="card-flat h-100">
           <img class="shot shot-card" src="/site/img/play.png" width="1312" height="601" alt="ボス戦の画面。白と黒の縦じまの弾幕の中を、自機が動いている" loading="lazy">
@@ -269,8 +282,8 @@
     </div>
     <div class="cta d-flex flex-wrap align-items-center justify-content-between gap-4">
       <div>
-        <div class="cta-title">さあ、遊んでみよう。</div>
-        <div class="cta-sub">ブラウザですぐ遊べます</div>
+        <div class="cta-title">さあ、吸収してみよう。</div>
+        <div class="cta-sub">避けてるだけじゃ勝てない。ブラウザですぐ遊べます</div>
       </div>
       <div class="d-flex flex-wrap gap-3">
         <a id="play-link" class="btn btn-yellow btn-lg" href="/play">今すぐ遊ぶ</a>
@@ -290,7 +303,7 @@
 
 <footer class="border-top">
   <div class="container py-4 d-flex flex-wrap justify-content-between gap-2 small text-muted">
-    <span>&copy; 世界一むずかしいゲームを作ろうとしたら理不尽なゲームができた</span>
+    <span>&copy; ABSORB</span>
   </div>
 </footer>
 
