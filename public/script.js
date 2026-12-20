@@ -13,6 +13,27 @@
 /* ---- basic objects ---- */
 const canvas = document.getElementById("c");
 const ctx = canvas.getContext("2d");
+// ---- smartphone: touch flag, render quality (lowered automatically when the game runs slowly) ----
+const IS_TOUCH = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+let dprCap = IS_TOUCH ? 2 : 3; // a 3x phone screen has 9x the pixels of a 1x one: cap the backing store
+let lowFx = false; // true = no glow (shadowBlur is the most expensive thing canvas does on a phone)
+{
+    const P = CanvasRenderingContext2D.prototype;
+    const blur = Object.getOwnPropertyDescriptor(P, "shadowBlur");
+    const color = Object.getOwnPropertyDescriptor(P, "shadowColor");
+    if (blur && color && blur.set && color.set) {
+        Object.defineProperty(ctx, "shadowBlur", {
+            configurable: true,
+            get: () => blur.get.call(ctx),
+            set: (v) => blur.set.call(ctx, lowFx ? 0 : v),
+        });
+        Object.defineProperty(ctx, "shadowColor", {
+            configurable: true,
+            get: () => color.get.call(ctx),
+            set: (v) => color.set.call(ctx, lowFx ? "rgba(0,0,0,0)" : v),
+        });
+    }
+}
 let W = MIN_W; // logical width (updated by layout())
 let CX = W / 2; // horizontal center
 
@@ -46,7 +67,7 @@ const watchBack = () => ({ x: 20, y: H - 46, w: 110, h: 30 });
 // settings screen (x follows the screen center): rows 0 = BGM volume, 1 = sound effect volume, 2 = mute (3 = back, keyboard only)
 const settingsBtn = () => ({ x: 20, y: H - 46, w: 110, h: 30 }); // on the title screen (bottom left)
 const aiBtn = () => ({ x: W - 130, y: H - 46, w: 110, h: 30 }); // on the title screen (bottom right): the AI plays (ai.js)
-const shopBtn = () => ({ x: 20, y: H - 82, w: 110, h: 30 }); // on the title screen (above the settings button): the shop (shop.js)
+const shopBtn = () => ({ x: 20, y: H - (W < 560 ? 78 : 82), w: 110, h: 30 }); // on the title screen (above the settings button): the shop (shop.js)
 const setRow = (i) => ({ x: CX - 150, y: 150 + i * 90, w: 300, h: 72 });
 const setTrack = (i) => {
     const r = setRow(i);
@@ -1321,12 +1342,12 @@ canvas.addEventListener("pointerdown", (e) => {
     // 画面の放出ボタン（マウスでも指でも）。押している間は撃ち返す。移動の指とは別に数える
     if (!aiPlay && !paused && state === S.PLAY) {
         const p = canvasPoint(e);
-        if (inReleaseBtn(p)) {
+        if (!panelMode && inReleaseBtn(p)) {
             fireBtnId = e.pointerId;
             canvas.setPointerCapture(e.pointerId);
             return;
         }
-        if (inAbsorbBtn(p)) {
+        if (!panelMode && inAbsorbBtn(p)) {
             absorbBtnId = e.pointerId;
             canvas.setPointerCapture(e.pointerId);
             return;
@@ -1783,7 +1804,7 @@ function spawnWave() {
     }
     if (absHint) {
         absHint = false;
-        absMsg = { text: "Space: 吸収 / Enter: 放出　満タンで奥義！", t: 260 };
+        absMsg = { text: IS_TOUCH ? "吸収ボタン: 吸う / 放出ボタン: 撃ち返す　満タンで奥義！" : "Space: 吸収 / Enter: 放出　満タンで奥義！", t: 260 };
     } else absMsg = { text: "第" + waveNo + "波：雑魚を倒してバリアを壊せ", t: 150 };
 }
 const releaseBtn = () => ({ x: W - 46, y: H - 58, r: 32 }); // 画面の放出ボタン（Enter キーでも撃ち返せる）
@@ -2684,7 +2705,7 @@ function drawAbsorbHud() {
         drawText(absMsg.text, CX, H - 130, 15, "#fff");
         ctx.globalAlpha = 1;
     }
-    if (!aiPlay) {
+    if (!aiPlay && !panelMode) {
         drawRoundBtn(absorbBtn(), absorbing, "#8ff5e0", "吸収", "Space");
         drawRoundBtn(releaseBtn(), fireBtnId >= 0 || keys.enter || pulse, "#ffd36b", full ? "奥義" : "放出", "Enter");
     }
@@ -3376,9 +3397,12 @@ function drawOverlay() {
             break;
         case S.TITLE:
             Art.title(ctx, { W, CX, frame }); // 背景・ボス・ロゴ・スタート表示（art.js）
-            drawText("移動: WASD・矢印キー / スマホは画面をドラッグ", CX, 546, 14, "#8f9ad0");
-            drawText("攻撃: Space長押しで水色の弾を吸収 → Enter長押しで撃ち返す", CX, 566, 13, "#8f9ad0");
-            drawText("満タンまで溜めて放出すると奥義（大ダメージ・雑魚も全滅）", CX, 584, 13, "#e0b85a");
+            {
+                const nar = W < 560; // phone in portrait: tighter lines so they stay clear of the shop button
+                drawText("移動: WASD・矢印キー / スマホは画面をドラッグ", CX, nar ? 524 : 546, nar ? 13 : 14, "#8f9ad0");
+                drawText("攻撃: Space長押しで水色の弾を吸収 → Enter長押しで撃ち返す", CX, nar ? 540 : 566, 13, "#8f9ad0");
+                drawText("満タンまで溜めて放出すると奥義（大ダメージ・雑魚も全滅）", CX, nar ? 556 : 584, 13, "#e0b85a");
+            }
             drawScoreboard();
             drawBoardTabs();
             {
@@ -3706,10 +3730,12 @@ function layout() {
     canvas.style.height = cssH + "px";
 
     // sharp rendering: backing store = displayed size in device pixels
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = Math.min(window.devicePixelRatio || 1, dprCap);
     canvas.width = Math.max(1, Math.round(cssW * dpr));
     canvas.height = Math.max(1, Math.round(cssH * dpr));
     ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+
+    layoutTouchUI(vh - cssH);
 
     // keep everything that depends on the width in sync
     PLAYER_START.x = CX;
@@ -3741,13 +3767,104 @@ document.addEventListener("visibilitychange", () => {
     if (document.hidden) setPaused(true);
 });
 
+/* ---- smartphone: thumb panel under the field, pause button, landscape hint ---- */
+const touchUI = document.getElementById("touch-ui");
+const tbAbsorb = document.getElementById("tb-absorb");
+const tbFire = document.getElementById("tb-fire");
+const tbPause = document.getElementById("tb-pause");
+const PANEL_H = 104;
+let panelMode = false; // true = the 吸収 / 放出 buttons are the DOM buttons under the field (not drawn on the canvas)
+const safeProbe = document.createElement("div");
+safeProbe.style.cssText = "position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;padding-bottom:env(safe-area-inset-bottom,0px)";
+document.body.appendChild(safeProbe);
+function layoutTouchUI(spare) {
+    if (!touchUI || !IS_TOUCH) return;
+    const safeB = safeProbe.offsetHeight || 0;
+    const total = PANEL_H + safeB;
+    panelMode = spare >= total; // room under the field for the thumb buttons
+    touchUI.hidden = false;
+    touchUI.classList.toggle("float", !panelMode);
+    canvas.style.marginBottom = panelMode ? total + "px" : ""; // field + panel are centred together
+}
+function holdButton(el, getId, setId) {
+    el.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        if (aiPlay || paused || state !== S.PLAY) return;
+        el.setPointerCapture(e.pointerId);
+        setId(e.pointerId);
+    });
+    const up = (e) => {
+        if (getId() === e.pointerId) setId(-1);
+    };
+    el.addEventListener("pointerup", up);
+    el.addEventListener("pointercancel", up);
+}
+if (touchUI && IS_TOUCH) {
+    holdButton(tbAbsorb, () => absorbBtnId, (v) => (absorbBtnId = v));
+    holdButton(tbFire, () => fireBtnId, (v) => (fireBtnId = v));
+    tbPause.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        setPaused(true);
+    });
+    canvas.addEventListener("contextmenu", (e) => e.preventDefault()); // no long-press menu
+}
+let tbShown = "";
+function syncTouchUI() {
+    if (!touchUI || !IS_TOUCH) return;
+    const play = state === S.PLAY && !paused && !aiPlay;
+    const key = [canPause() && !paused, play, panelMode, absorbBtnId >= 0, fireBtnId >= 0, stock >= ABSORB_MAX_STOCK].join();
+    if (key === tbShown) return; // touch the DOM only when something changed
+    tbShown = key;
+    tbPause.style.visibility = canPause() && !paused ? "visible" : "hidden";
+    tbAbsorb.style.visibility = tbFire.style.visibility = play ? "visible" : "hidden";
+    tbAbsorb.classList.toggle("on", absorbBtnId >= 0);
+    tbFire.classList.toggle("on", fireBtnId >= 0);
+    const full = stock >= ABSORB_MAX_STOCK;
+    tbFire.classList.toggle("full", full);
+    tbFire.textContent = full ? "奥義" : "放出";
+}
+// a phone held sideways shows the field small: suggest portrait once
+if (IS_TOUCH) {
+    const hint = document.getElementById("rotate-hint");
+    if (hint && window.innerWidth > window.innerHeight && window.innerHeight < 500) {
+        hint.hidden = false;
+        setTimeout(() => (hint.hidden = true), 4000);
+    }
+}
+// quality guard: if the game runs below ~48 fps for a while, step the quality down (never back up)
+let slowFrames = 0,
+    goodFrames = 0,
+    qualityStep = 0;
+function watchFrameRate(dt) {
+    if (dt > 100 || paused) return; // tab switch / pause: not a speed problem
+    if (dt > 21) slowFrames++;
+    else goodFrames++;
+    if (slowFrames + goodFrames < 90) return;
+    if (slowFrames > 45 && qualityStep < 3) {
+        qualityStep++;
+        if (qualityStep === 1) lowFx = true;
+        else {
+            dprCap = qualityStep === 2 ? 1.5 : 1;
+            layout();
+        }
+    }
+    slowFrames = goodFrames = 0;
+}
+
 /* ---- main loop (fixed time step, about 60 updates per second) ---- */
 checkConfig();
 layout();
 resetGame();
 let accumulator = 0,
     lastTime = performance.now();
+let lastDraw = 0;
 function loop(now) {
+    if (now - lastDraw < 10) {
+        requestAnimationFrame(loop); // 120 Hz screens: draw at most ~60 times per second (saves battery and heat)
+        return;
+    }
+    watchFrameRate(now - lastDraw);
+    lastDraw = now;
     accumulator += Math.min(100, now - lastTime) * (aiPlay ? aiSpeed : 1); // the AI's play can be sped up
     lastTime = now;
     while (accumulator >= STEP_MS) {
@@ -3755,6 +3872,7 @@ function loop(now) {
         accumulator -= STEP_MS;
     }
     draw();
+    syncTouchUI();
     requestAnimationFrame(loop);
 }
 loop(lastTime);

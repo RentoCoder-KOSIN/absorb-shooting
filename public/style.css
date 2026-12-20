@@ -26,7 +26,104 @@ canvas {
     touch-action: none;
     user-select: none;
     -webkit-user-select: none;
+    -webkit-touch-callout: none;
     -webkit-tap-highlight-color: transparent;
+}
+html,
+body {
+    overscroll-behavior: none; /* no pull-to-refresh / rubber band while dragging */
+    -webkit-touch-callout: none;
+}
+
+/* ---- smartphone: thumb buttons under the field (shown by script.js when there is room) ---- */
+#touch-ui {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: calc(104px + env(safe-area-inset-bottom, 0px));
+    padding: 0 22px env(safe-area-inset-bottom, 0px);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    pointer-events: none;
+    z-index: 5;
+}
+#touch-ui[hidden] {
+    display: none;
+}
+.tb {
+    pointer-events: auto;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+    font: 700 17px/1 sans-serif;
+    color: #fff;
+    border-radius: 50%;
+    width: 84px;
+    height: 84px;
+    border: 3px solid;
+    background: rgba(20, 22, 44, 0.78);
+}
+.tb-absorb {
+    border-color: #8ff5e0;
+    color: #8ff5e0;
+}
+.tb-fire {
+    border-color: #ffd36b;
+    color: #ffd36b;
+}
+.tb-pause {
+    width: 52px;
+    height: 52px;
+    font-size: 20px;
+    border-color: #8f9ad0;
+    color: #cfd6ff;
+}
+.tb.on.tb-absorb {
+    background: #8ff5e0;
+    color: #012;
+}
+.tb.on.tb-fire,
+.tb.full {
+    background: #ffd36b;
+    color: #210;
+}
+/* not enough room under the field (small / landscape phones): only a small pause button in the corner */
+#touch-ui.float {
+    top: env(safe-area-inset-top, 0px);
+    bottom: auto;
+    height: auto;
+    padding: 8px 10px;
+    justify-content: flex-end;
+}
+#touch-ui.float .tb-absorb,
+#touch-ui.float .tb-fire {
+    display: none;
+}
+#touch-ui.float .tb-pause {
+    width: 40px;
+    height: 40px;
+    font-size: 16px;
+    opacity: 0.6;
+}
+#rotate-hint {
+    position: fixed;
+    left: 50%;
+    top: calc(10px + env(safe-area-inset-top, 0px));
+    transform: translateX(-50%);
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: rgba(20, 22, 44, 0.9);
+    color: #cfd6ff;
+    font: 13px sans-serif;
+    pointer-events: none;
+    z-index: 6;
+}
+#rotate-hint[hidden] {
+    display: none;
 }
 
 /* ---- admin overlay (a real DOM element so we can use a password input) ---- */

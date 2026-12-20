@@ -99,6 +99,12 @@
     <body>
         <!-- The game is drawn here by script.js -->
         <canvas id="c" width="480" height="640"></canvas>
+    <div id="touch-ui" hidden>
+        <button id="tb-absorb" class="tb tb-absorb" type="button">吸収</button>
+        <button id="tb-pause" class="tb tb-pause" type="button" aria-label="ポーズ">⏸</button>
+        <button id="tb-fire" class="tb tb-fire" type="button">放出</button>
+    </div>
+    <div id="rotate-hint" hidden>縦向きにすると大きく遊べます</div>
 
         <!-- Admin overlay (Shift+@ to open). Styles are in style.css -->
         <div id="admin" hidden>
