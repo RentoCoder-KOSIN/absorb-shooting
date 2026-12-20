@@ -251,10 +251,7 @@
     /* ---------- 描画 ---------- */
     const heart = (n) => "♥".repeat(Math.max(0, n));
     function drawShip(x, y, color, alpha) {
-        ctx.globalAlpha = alpha;
-        ctx.fillStyle = color;
-        ctx.beginPath(); ctx.moveTo(x, y - 16); ctx.lineTo(x - 13, y + 12); ctx.lineTo(x, y + 6); ctx.lineTo(x + 13, y + 12); ctx.closePath(); ctx.fill();
-        ctx.globalAlpha = 1;
+        Art.player(ctx, { x, y, color, alpha, frame: Math.floor(performance.now() / 16) }); // art.js
     }
     function bar(x, y, w, h, ratio, color, back = "#26314a") {
         ctx.fillStyle = back; ctx.fillRect(x, y, w, h);
@@ -278,16 +275,8 @@
         moveMe(dt);
 
         ctx.clearRect(0, 0, W, H);
-        const g = ctx.createLinearGradient(0, 0, 0, H);
-        g.addColorStop(0, "#121c34");
-        g.addColorStop(1, "#090d19");
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, W, H);
         const tick = (room && room.tick) || Math.floor(now / 16);
-        for (let i = 0; i < 60; i++) {
-            ctx.fillStyle = "#c6e5ff44";
-            ctx.fillRect((i * 167 + Math.floor(tick * 0.3)) % W, (i * 79) % H, 2, 2);
-        }
+        Art.backdrop(ctx, W, H, tick, room ? Math.max(0, (room.wave || 1) - 1) : 0);
         ctx.textAlign = "center";
         const v = room && room.phase !== "lobby" ? pick(performance.now() - RENDER_DELAY) : null;
         if (!v) {
@@ -300,38 +289,24 @@
 
         // ボスのHP・波・バリア
         const hp = Math.max(0, s.hp);
-        bar(170, 24, 620, 14, hp / s.maxHp, "#fb5574");
+        Art.bossBar(ctx, { x: 170, y: 24, w: 620, h: 14, ratio: hp / s.maxHp, form: Math.max(0, (s.wave || 1) - 1), barrier: !!s.boss.barrier, frame: tick });
         ctx.fillStyle = "#fff"; ctx.font = "13px system-ui";
         ctx.fillText(`BOSS ${hp} / ${s.maxHp}`, W / 2, 19);
         ctx.textAlign = "left"; ctx.fillStyle = "#9fb0d0"; ctx.fillText(`WAVE ${s.wave}`, 14, 22); ctx.textAlign = "center";
         // ボス本体
-        ctx.save(); ctx.translate(bx, by); ctx.fillStyle = "#f35172"; ctx.beginPath();
-        ctx.moveTo(0, -40); ctx.lineTo(48, 0); ctx.lineTo(34, 36); ctx.lineTo(-34, 36); ctx.lineTo(-48, 0); ctx.closePath(); ctx.fill();
-        ctx.fillStyle = "#fff"; ctx.fillRect(-16, -3, 9, 7); ctx.fillRect(7, -3, 9, 7); ctx.restore();
+        Art.boss(ctx, { x: bx, y: by, form: Math.max(0, (s.wave || 1) - 1), frame: tick, scale: 1.2, hpRatio: s.maxHp ? hp / s.maxHp : 1 });
         if (s.boss.barrier) {
-            ctx.strokeStyle = "#8ff5e0"; ctx.lineWidth = 3; ctx.globalAlpha = 0.55 + 0.25 * Math.sin(now / 160);
-            ctx.beginPath(); ctx.arc(bx, by, 56, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1;
+            Art.barrier(ctx, bx, by, 62, tick);
         } else {
             bar(W / 2 - 110, 44, 220, 6, s.boss.open / 480, "#8ff5e0");
             ctx.fillStyle = "#8ff5e0"; ctx.font = "12px system-ui"; ctx.fillText("バリア解除中！ 撃ち込め", W / 2, 62);
         }
         // 雑魚
-        for (const z of mixList(a.minions, b.minions, k)) {
-            ctx.fillStyle = "#c06cff"; ctx.beginPath(); ctx.arc(z[1], z[2], 16, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = "#fff"; ctx.fillRect(z[1] - 7, z[2] - 3, 4, 5); ctx.fillRect(z[1] + 3, z[2] - 3, 4, 5);
-            bar(z[1] - 12, z[2] - 26, 24, 3, z[3] / 4, "#ffcf5a", "#3a2a4a");
-        }
+        for (const z of mixList(a.minions, b.minions, k)) Art.minion(ctx, { x: z[1], y: z[2], hp: z[3], kind: z[0] }, tick, 4);
         // 敵の弾: 水色 = 吸える / ピンク = 吸えない
-        for (const q of mixList(a.bullets, b.bullets, k)) {
-            ctx.beginPath(); ctx.arc(q[1], q[2], q[3], 0, Math.PI * 2);
-            if (q[4]) { ctx.fillStyle = "#6fe8ff"; ctx.fill(); }
-            else { ctx.fillStyle = "#ff4f9a"; ctx.fill(); ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.5; ctx.stroke(); }
-        }
+        for (const q of mixList(a.bullets, b.bullets, k)) Art.bullet(ctx, q[1], q[2], q[3], q[4] ? "#8ff5e0" : "#ff4f86", !!q[4]);
         // 撃ち返した弾
-        for (const q of mixList(a.shots, b.shots, k)) {
-            ctx.fillStyle = q[3] ? "#ffd36b" : "#e6fbff";
-            ctx.beginPath(); ctx.arc(q[1], q[2], q[3] ? 4 : 3, 0, Math.PI * 2); ctx.fill();
-        }
+        for (const q of mixList(a.shots, b.shots, k)) Art.shot(ctx, q[1], q[2], 0, -8, !!q[3]);
         // 自機（ふたり）
         (s.players || []).forEach((p, i) => {
             if (!p) return;

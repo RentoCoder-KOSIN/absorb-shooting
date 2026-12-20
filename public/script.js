@@ -1552,6 +1552,8 @@ function updateFx() {
     if (bossFlash > 0) bossFlash--;
 }
 function drawFx() {
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter"; // sparks and rings glow
     for (const p of fx) {
         ctx.globalAlpha = p.life / p.max;
         if (p.ring) {
@@ -1565,6 +1567,7 @@ function drawFx() {
             ctx.fillRect(p.x - p.r / 2, p.y - p.r / 2, p.r, p.r);
         }
     }
+    ctx.restore();
     ctx.globalAlpha = 1;
 }
 const orbFx = (x, y, color) => {
@@ -1760,7 +1763,7 @@ function spawnWave() {
     for (let i = 0; i < n; i++) {
         const bx = 40 + ((W - 80) * (i + 0.5)) / n;
         const by = rand(190, 250);
-        minions.push({ bx, by, x: bx, y: by, hp: ABSORB_MINION_HP, cd: rand(30, 90), ph: rand(0, 6.28) });
+        minions.push({ bx, by, x: bx, y: by, hp: ABSORB_MINION_HP, cd: rand(30, 90), ph: rand(0, 6.28), kind: (i + waveNo) % 3 }); // kind = 見た目だけ（art.js）
     }
     if (absHint) {
         absHint = false;
@@ -2587,30 +2590,10 @@ const fillScreen = (color) => {
 
 function drawBarrier() {
     if (!barrier || state === S.OVER) return;
-    ctx.save();
-    ctx.strokeStyle = "#8ff5e0";
-    ctx.lineWidth = 3;
-    ctx.globalAlpha = 0.55 + 0.3 * Math.sin(frame / 8);
-    ctx.beginPath();
-    ctx.arc(boss.x, boss.y, ABSORB_BARRIER_R, 0, PI * 2);
-    ctx.stroke();
-    ctx.restore();
+    Art.barrier(ctx, boss.x, boss.y, ABSORB_BARRIER_R, frame);
 }
 function drawMinions() {
-    for (const z of minions) {
-        ctx.fillStyle = "#ffb348";
-        ctx.beginPath();
-        ctx.moveTo(z.x, z.y - 18);
-        ctx.lineTo(z.x + 16, z.y);
-        ctx.lineTo(z.x, z.y + 18);
-        ctx.lineTo(z.x - 16, z.y);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = "#3a2a10";
-        ctx.fillRect(z.x - 12, z.y - 26, 24, 3);
-        ctx.fillStyle = "#fff";
-        ctx.fillRect(z.x - 12, z.y - 26, (24 * Math.max(0, z.hp)) / ABSORB_MINION_HP, 3);
-    }
+    for (const z of minions) Art.minion(ctx, z, frame, ABSORB_MINION_HP);
 }
 function drawAbsorbRing() {
     const full = stock >= ABSORB_MAX_STOCK;
@@ -2697,113 +2680,26 @@ function skinColor(color) {
     return (id && window.PaymentsShop.skinColor(id)) || color;
 }
 function drawPlayer(baseColor) {
-    const color = skinColor(baseColor);
-    const { x, y } = player;
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    ctx.shadowColor = color;
-    ctx.shadowBlur = 18;
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.moveTo(x, y - 15);
-    ctx.lineTo(x + 11, y + 10);
-    ctx.lineTo(x, y + 6);
-    ctx.lineTo(x - 11, y + 10);
-    ctx.closePath();
-    ctx.fill();
-    ctx.globalCompositeOperation = "source-over";
-    const hull = ctx.createLinearGradient(x - 8, y - 8, x + 8, y + 9);
-    hull.addColorStop(0, "#ffffff");
-    hull.addColorStop(0.28, color);
-    hull.addColorStop(1, "#25476d");
-    ctx.fillStyle = hull;
-    ctx.beginPath();
-    ctx.moveTo(x, y - 13);
-    ctx.lineTo(x + 8, y + 9);
-    ctx.lineTo(x, y + 5);
-    ctx.lineTo(x - 8, y + 9);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = "#e9fbff";
-    ctx.beginPath();
-    ctx.ellipse(x, y - 2, 2.5, 5, 0, 0, PI * 2);
-    ctx.fill();
-    ctx.shadowBlur = 0;
-    ctx.strokeStyle = "rgba(255,255,255,.55)";
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.arc(x, y, PLAYER_HIT_R, 0, PI * 2);
-    ctx.stroke();
-    ctx.restore();
+    Art.player(ctx, { x: player.x, y: player.y, color: skinColor(baseColor), frame, hitR: PLAYER_HIT_R });
 }
 
 function drawBackdrop() {
-    const bg = ctx.createLinearGradient(0, 0, W, H);
-    bg.addColorStop(0, "#0a1022");
-    bg.addColorStop(0.52, "#101326");
-    bg.addColorStop(1, "#090b17");
-    fillScreen(bg);
-    const pulse = 0.5 + 0.5 * Math.sin(frame * 0.012);
-    const halo = ctx.createRadialGradient(CX, H * 0.37, 8, CX, H * 0.37, W * 0.72);
-    halo.addColorStop(0, `rgba(42,70,135,${0.10 + pulse * 0.035})`);
-    halo.addColorStop(1, "rgba(5,8,20,0)");
-    fillScreen(halo);
-    ctx.save();
-    for (let i = 0; i < 46; i++) {
-        const x = ((i * 173 + 37) % 997) / 997 * W;
-        const y = ((i * 269 + frame * (0.12 + (i % 3) * 0.05)) % H + H) % H;
-        const a = 0.18 + 0.3 * (0.5 + 0.5 * Math.sin(frame * 0.035 + i));
-        ctx.fillStyle = `rgba(174,205,255,${a})`;
-        ctx.fillRect(x, y, i % 7 === 0 ? 2 : 1, i % 7 === 0 ? 2 : 1);
-    }
-    ctx.restore();
+    Art.backdrop(ctx, W, H, frame, fightForm());
 }
+// menu screens (mode select, practice ...): the same night sky, calm
+const drawMenuBackdrop = () => Art.backdrop(ctx, W, H, frame, 0);
 
 function drawBoss() {
-    const { x, y } = boss;
-    const pulse = 1 + Math.sin(frame * 0.08) * 0.035;
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(pulse, pulse);
-    ctx.globalCompositeOperation = "lighter";
-    ctx.shadowColor = bossFlash > 0 ? "#fff" : "#f34d82";
-    ctx.shadowBlur = bossFlash > 0 ? 32 : 22;
-    ctx.fillStyle = bossFlash > 0 ? "#fff" : "#dc315f";
-    ctx.beginPath();
-    ctx.moveTo(-27, -11);
-    ctx.lineTo(-36, -34);
-    ctx.lineTo(-13, -23);
-    ctx.quadraticCurveTo(0, -32, 13, -23);
-    ctx.lineTo(36, -34);
-    ctx.lineTo(27, -11);
-    ctx.quadraticCurveTo(35, 18, 0, 29);
-    ctx.quadraticCurveTo(-35, 18, -27, -11);
-    ctx.fill();
-    ctx.globalCompositeOperation = "source-over";
-    const face = ctx.createRadialGradient(-8, -11, 2, 0, 0, 31);
-    face.addColorStop(0, bossFlash > 0 ? "#fff" : "#ff8b9d");
-    face.addColorStop(0.45, bossFlash > 0 ? "#fff" : "#79294f");
-    face.addColorStop(1, "#21152e");
-    ctx.fillStyle = face;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 27, 29, 0, 0, PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#fff1ee";
-    ctx.beginPath();
-    ctx.ellipse(-10, -3, 5, 3, -0.2, 0, PI * 2);
-    ctx.ellipse(10, -3, 5, 3, 0.2, 0, PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#ff395f";
-    ctx.beginPath();
-    ctx.arc(-10, -3, 2, 0, PI * 2);
-    ctx.arc(10, -3, 2, 0, PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = "rgba(255,205,220,.7)";
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.arc(0, 3, 12, 0.25, Math.PI - 0.25);
-    ctx.stroke();
-    ctx.restore();
+    Art.boss(ctx, {
+        x: boss.x,
+        y: boss.y,
+        form: fightForm(),
+        frame,
+        flash: bossFlash,
+        hpRatio: boss.max > 0 ? Math.max(0, boss.hp) / boss.max : 1,
+        lookX: (player.x - boss.x) / 160,
+        lookY: (player.y - boss.y) / 300,
+    });
 }
 
 function drawOrb(x, y, radius, color, highlight = false, id = null) {
@@ -2957,45 +2853,85 @@ function drawField() {
     // beams (warning line, then the real beam)
     for (const b of beams) {
         const active = b.age > b.warn;
-        if (active || b.age <= b.warnVis) {
+        if (!(active || b.age <= b.warnVis)) continue;
+        const path = beamPath(b);
+        const trace = () => {
             ctx.beginPath();
-            beamPath(b).forEach((q, i) =>
-                i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]),
-            );
-            let stroke = "rgba(255,80,80,.5)";
-            if (active) {
-                stroke = "#fff";
-            } else if (
-                b.warnVis < b.warn && // 予告線が発射前に消えるビームだけ（消えずにそのまま撃つ従来のビームは点滅させない）
-                b.warnVis - b.age <= 15 &&
-                Math.floor(b.age / 4) % 2 === 0
-            ) {
-                stroke = "rgba(255,180,180,.8)"; // 予告線が消える合図(点滅)
-            }
-            ctx.strokeStyle = stroke;
-            ctx.lineWidth = active ? b.w : 2;
+            path.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])));
+        };
+        ctx.save();
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        if (active) {
+            // 本物のビーム: 外側の光 → 色の帯 → 白い芯（当たり判定の太さ b.w は変えない）
+            ctx.globalCompositeOperation = "lighter";
+            trace();
+            ctx.strokeStyle = "rgba(255,60,110,.22)";
+            ctx.lineWidth = b.w * 2.6;
+            ctx.stroke();
+            trace();
+            ctx.strokeStyle = "rgba(255,110,150,.7)";
+            ctx.lineWidth = b.w * 1.4;
+            ctx.stroke();
+            ctx.globalCompositeOperation = "source-over";
+            trace();
+            ctx.strokeStyle = "#fff";
+            ctx.lineWidth = Math.max(2, b.w * 0.72);
+            ctx.stroke();
+        } else {
+            // 予告線: 点線が流れる。消える直前だけ点滅（消えずにそのまま撃つ従来のビームは点滅させない）
+            let a = 0.55;
+            if (b.warnVis < b.warn && b.warnVis - b.age <= 15 && Math.floor(b.age / 4) % 2 === 0) a = 0.95;
+            trace();
+            ctx.strokeStyle = "rgba(255,80,110," + a * 0.25 + ")";
+            ctx.lineWidth = 7;
+            ctx.stroke();
+            trace();
+            ctx.strokeStyle = a > 0.9 ? "rgba(255,200,205,.95)" : "rgba(255,95,120,.8)";
+            ctx.lineWidth = 2;
+            ctx.setLineDash([10, 8]);
+            ctx.lineDashOffset = -b.age * 1.5;
             ctx.stroke();
         }
+        ctx.restore();
     }
     // blast markers (いろんな攻撃): a warning circle that shrinks, then the red blast area
     for (const h of hazards) {
-        ctx.beginPath();
-        ctx.arc(h.x, h.y, h.r, 0, PI * 2);
+        ctx.save();
         if (h.done) {
-            ctx.fillStyle = "rgba(255,75,105,.28)";
+            const g = ctx.createRadialGradient(h.x, h.y, 0, h.x, h.y, h.r);
+            g.addColorStop(0, "rgba(255,230,200,.55)");
+            g.addColorStop(0.6, "rgba(255,75,105,.38)");
+            g.addColorStop(1, "rgba(255,75,105,.15)");
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.arc(h.x, h.y, h.r, 0, PI * 2);
             ctx.fill();
-            ctx.strokeStyle = "rgba(255,75,105,.85)";
+            ctx.strokeStyle = "rgba(255,120,140,.95)";
+            ctx.lineWidth = 2.5;
+            ctx.stroke();
         } else {
             ctx.strokeStyle = "rgba(255,190,80,.65)";
-        }
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        if (!h.done) {
+            ctx.lineWidth = 2;
+            ctx.setLineDash([6, 6]);
+            ctx.lineDashOffset = -frame;
+            ctx.beginPath();
+            ctx.arc(h.x, h.y, h.r, 0, PI * 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.strokeStyle = "rgba(255,225,130,.9)";
             ctx.beginPath();
             ctx.arc(h.x, h.y, h.r * (1 - h.age / h.delay), 0, PI * 2);
-            ctx.strokeStyle = "rgba(255,220,120,.8)";
+            ctx.stroke();
+            ctx.strokeStyle = "rgba(255,190,80,.45)"; // crosshair
+            ctx.beginPath();
+            ctx.moveTo(h.x - 7, h.y);
+            ctx.lineTo(h.x + 7, h.y);
+            ctx.moveTo(h.x, h.y - 7);
+            ctx.lineTo(h.x, h.y + 7);
             ctx.stroke();
         }
+        ctx.restore();
     }
     // streaks behind the orange wall while it drops (one path per streak style, so it stays light)
     for (const [len, w, a] of [
@@ -3018,18 +2954,8 @@ function drawField() {
     // bullets (faint while waiting)
     for (const b of bullets) {
         ctx.globalAlpha = b.delay > 0 ? 0.3 : 1;
-        const col = bulletColor(b);
-        drawCircle(b.x, b.y, b.r + 1.5, col, false);
-        drawCircle(b.x, b.y, b.r, col);
-        drawCircle(b.x - b.r * 0.25, b.y - b.r * 0.25, Math.max(1, b.r * 0.22), "rgba(255,255,255,.72)");
-        if (isSoft(b)) {
-            // 吸える弾: 水色の輪
-            ctx.strokeStyle = "rgba(143,245,224,.95)";
-            ctx.lineWidth = 1.5;
-            ctx.beginPath();
-            ctx.arc(b.x, b.y, b.r + 3.5, 0, 7);
-            ctx.stroke();
-        } else drawCircle(b.x, b.y, Math.max(1.5, b.r * 0.4), "#fff"); // 吸えない弾: 白い芯
+        // 吸える弾 = 水色の輪、吸えない弾 = 白い芯（art.js）
+        Art.bullet(ctx, b.x, b.y, b.r, bulletColor(b), isSoft(b));
         ctx.globalAlpha = 1;
     }
     // falling orbs
@@ -3039,12 +2965,7 @@ function drawField() {
     }
     // 雑魚・撃ち返した弾・吸収の輪・自機（無敵中は点滅）
     drawMinions();
-    shots.forEach((s) => {
-        ctx.fillStyle = s.mul ? "#fff3c4" : "#ffd36b"; // 奥義の弾は大きく白っぽい
-        ctx.beginPath();
-        ctx.arc(s.x, s.y, s.mul ? 6 : 4, 0, 7);
-        ctx.fill();
-    });
+    shots.forEach((s) => Art.shot(ctx, s.x, s.y, s.vx || 0, s.vy || -9, !!s.mul)); // 奥義の弾は大きく白っぽい
     drawAbsorbRing();
     if (player.inv % 6 < 3)
         drawPlayer(grazePower > 0 ? "#fd3" : dmgMul >= 3 ? "#f55" : dmgMul > 1 ? "#3c3" : "#4df");
@@ -3052,10 +2973,7 @@ function drawField() {
     drawDark(); // a viewer turned the lights off
 
     // HUD
-    ctx.fillStyle = "#333";
-    ctx.fillRect(10, 10, W - 20, 8);
-    ctx.fillStyle = barrier ? "#6b7a99" : "#e44"; // バリア中は灰色
-    ctx.fillRect(10, 10, ((W - 20) * Math.max(0, boss.hp)) / boss.max, 8);
+    Art.bossBar(ctx, { x: 10, y: 9, w: W - 20, h: 10, ratio: Math.max(0, boss.hp) / boss.max, form: fightForm(), barrier, frame }); // バリア中は灰色
     const formTitle = gameMode.formTitles && gameMode.formTitles[fightForm()]; // 理不尽 forms 5-7 have a subtitle
     drawText(
         gameMode.uniform
@@ -3191,11 +3109,12 @@ function drawBoardTabs() {
     RANKED_MODES.forEach((m, i) => {
         const b = boardTab(i);
         const sel = m.id === boardMode;
-        ctx.fillStyle = sel ? m.color : "#2a2a3c";
-        ctx.fillRect(b.x, b.y, b.w, b.h);
+        Art.rr(ctx, b.x, b.y, b.w, b.h, 10);
+        ctx.fillStyle = sel ? m.color : "rgba(30,32,56,.85)";
+        ctx.fill();
         ctx.strokeStyle = m.color;
         ctx.lineWidth = 1.5;
-        ctx.strokeRect(b.x, b.y, b.w, b.h);
+        ctx.stroke();
         drawText(
             m.label.replace("モード", "") + "ランキング",
             b.x + b.w / 2,
@@ -3248,7 +3167,7 @@ const MODE_LABEL = (id) =>
     (MODES.find((m) => m.id === id) || { label: id }).label;
 
 function drawWatchList() {
-    fillScreen("#10101c");
+    drawMenuBackdrop();
     drawText("観戦", CX, 70, 30, "#6af");
     drawText("いまプレイ中の人を選んでください", CX, 100, 14, "#aab");
     const rows = Net.list.slice(0, 8);
@@ -3285,7 +3204,7 @@ function drawWatchList() {
 }
 
 function drawSettings() {
-    fillScreen("#10101c");
+    drawMenuBackdrop();
     drawText("設定", CX, 90, 30, "#fff");
     const vol = Sound.getVolume();
     const muted = Sound.isMuted();
@@ -3330,7 +3249,7 @@ function drawSettings() {
 
 // the watched player's screen, redrawn from the latest snapshot sent by the server (already validated there)
 function drawWatch() {
-    fillScreen("#10101c");
+    drawMenuBackdrop();
     const s = Net.snap;
     const bk = watchBack();
     if (!s) {
@@ -3440,83 +3359,46 @@ function drawOverlay() {
             drawSettings();
             break;
         case S.TITLE:
-            fillScreen("#10101c");
-            ctx.font = "72px serif";
-            ctx.textAlign = "center";
-            ctx.fillText("👿", CX, 268);
-            drawText("世界一むずかしいゲームを", CX, 312, 26, "#fff");
-            drawText("作ろうとしたら", CX, 342, 26, "#fff");
-            drawText("理不尽なゲームができた", CX, 388, 36, "#f55");
-            drawText(
-                "難しいんじゃない。イライラするだけ。",
-                CX,
-                426,
-                15,
-                "#889",
-            );
-            if (frame % 60 < 40)
-                drawText(
-                    "タップ / クリック / Enter でスタート",
-                    CX,
-                    500,
-                    22,
-                    "#fff",
-                );
-            drawText("移動: WASD・矢印キー / スマホは画面をドラッグ", CX, 546, 14, "#889");
-            drawText("攻撃: Space長押しで水色の弾を吸収 → Enter長押しで撃ち返す", CX, 566, 13, "#889");
-            drawText("満タンまで溜めて放出すると奥義（大ダメージ・雑魚も全滅）", CX, 584, 13, "#c9a24a");
+            Art.title(ctx, { W, CX, frame }); // 背景・ボス・ロゴ・スタート表示（art.js）
+            drawText("移動: WASD・矢印キー / スマホは画面をドラッグ", CX, 546, 14, "#8f9ad0");
+            drawText("攻撃: Space長押しで水色の弾を吸収 → Enter長押しで撃ち返す", CX, 566, 13, "#8f9ad0");
+            drawText("満タンまで溜めて放出すると奥義（大ダメージ・雑魚も全滅）", CX, 584, 13, "#e0b85a");
             drawScoreboard();
             drawBoardTabs();
             {
                 const sb = settingsBtn();
-                ctx.fillStyle = "#234";
-                ctx.fillRect(sb.x, sb.y, sb.w, sb.h);
-                ctx.strokeStyle = "#6af";
-                ctx.lineWidth = 2;
-                ctx.strokeRect(sb.x, sb.y, sb.w, sb.h);
-                drawText("⚙ 設定 (O)", sb.x + sb.w / 2, sb.y + 21, 13, "#8cf");
+                Art.button(ctx, sb.x, sb.y, sb.w, sb.h, "⚙ 設定 (O)", "#66aaff", { frame });
                 const ab = aiBtn();
-                ctx.fillStyle = "#234";
-                ctx.fillRect(ab.x, ab.y, ab.w, ab.h);
-                ctx.strokeStyle = "#6af";
-                ctx.strokeRect(ab.x, ab.y, ab.w, ab.h);
-                drawText("🤖 AIプレイ (P)", ab.x + ab.w / 2, ab.y + 21, 13, "#8cf");
+                Art.button(ctx, ab.x, ab.y, ab.w, ab.h, "🤖 AIプレイ (P)", "#66aaff", { frame });
                 if (window.PaymentsShop) {
                     const hb = shopBtn();
-                    ctx.fillStyle = "#234";
-                    ctx.fillRect(hb.x, hb.y, hb.w, hb.h);
-                    ctx.strokeStyle = "#6af";
-                    ctx.strokeRect(hb.x, hb.y, hb.w, hb.h);
-                    drawText("🛒 ショップ", hb.x + hb.w / 2, hb.y + 21, 13, "#8cf");
+                    Art.button(ctx, hb.x, hb.y, hb.w, hb.h, "🛒 ショップ", "#66aaff", { frame });
                 }
             }
             if (Net.available() && Net.online !== null) {
                 const wb = watchBtn();
-                ctx.fillStyle = "#234";
-                ctx.fillRect(wb.x, wb.y, wb.w, wb.h);
-                ctx.strokeStyle = "#6af";
-                ctx.lineWidth = 2;
-                ctx.strokeRect(wb.x, wb.y, wb.w, wb.h);
-                drawText(
-                    "👀 観戦する (V)",
-                    wb.x + wb.w / 2,
-                    wb.y + 21,
-                    13,
-                    "#8cf",
-                );
+                Art.button(ctx, wb.x, wb.y, wb.w, wb.h, "👀 観戦する (V)", "#66aaff", { frame });
             }
             break;
         case S.MODE:
-            fillScreen("#10101c");
+            drawMenuBackdrop();
             drawText(aiPlay ? "AIが遊ぶモードを選んでください" : "モードを選んでください", CX, 160, aiPlay ? 24 : 28, aiPlay ? "#8cf" : "#fff");
             MODE_MENU.forEach((m, i) => {
                 const b = modeBtn(i);
                 const sel = i === modeIdx;
-                ctx.fillStyle = sel ? m.color : "#2a2a3c";
-                ctx.fillRect(b.x, b.y, b.w, b.h);
+                Art.rr(ctx, b.x, b.y, b.w, b.h, 12);
+                const mg = ctx.createLinearGradient(0, b.y, 0, b.y + b.h);
+                mg.addColorStop(0, sel ? m.color : "#262a44");
+                mg.addColorStop(1, sel ? Art.dark(m.color, 0.35) : "#161828");
+                ctx.fillStyle = mg;
+                ctx.fill();
+                ctx.save();
+                ctx.shadowColor = m.color;
+                ctx.shadowBlur = sel ? 16 : 0;
                 ctx.strokeStyle = m.color;
-                ctx.lineWidth = 3;
-                ctx.strokeRect(b.x, b.y, b.w, b.h);
+                ctx.lineWidth = sel ? 3 : 2;
+                ctx.stroke();
+                ctx.restore();
                 drawText(m.label, CX, b.y + 29, 24, sel ? "#000" : "#fff");
                 drawText(m.desc, CX, b.y + 51, 13, sel ? "#112" : "#aab");
             });
@@ -3557,7 +3439,7 @@ function drawOverlay() {
             drawText("タイトルへ (Esc)", mb.x + mb.w / 2, mb.y + 20, 12, "#ccd");
             break;
         case S.PRACT: {
-            fillScreen("#10101c");
+            drawMenuBackdrop();
             drawText("練習モード", CX, 130, 30, "#6d6");
             drawText(
                 "モードを選んで、練習する形態を選んでください",
@@ -3694,7 +3576,7 @@ function drawOverlay() {
         case S.FAKE: {
             const b = BTN_FAKE_RESTART;
             fillScreen("#000");
-            drawText("GAME OVER", CX, 260, 52, "#e22");
+            Art.glowText(ctx, "GAME OVER", CX, 260, 52, { fill: "#ff3b4a", stroke: "#2a0006", strokeW: 8, glow: "#ff1f3a", blur: 24, spacing: 2 });
             ctx.fillStyle = "#ddd";
             ctx.fillRect(b.x, b.y, b.w, b.h);
             drawText("RESTART", CX, 380, 22, "#000");
@@ -3713,7 +3595,7 @@ function drawOverlay() {
             break;
         case S.OVER:
             fillScreen("rgba(0,0,0,.8)");
-            drawText("GAME OVER", CX, 205, 48, "#e22");
+            Art.glowText(ctx, "GAME OVER", CX, 205, 48, { fill: "#ff3b4a", stroke: "#2a0006", strokeW: 8, glow: "#ff1f3a", blur: 24, spacing: 2 });
             // the boss's taunt can be long: wrap it (max 3 lines) above the result
             drawWrapped("👿「" + tauntText + "」", CX, 268, 20, "#fff", Math.min(W - 40, 420), 27, 3);
             drawRunResult(365, 392);

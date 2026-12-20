@@ -74,6 +74,7 @@ sandbox.Math.random = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294
 
 load("scoring.js");
 load("config.js");
+load("art.js"); // script.js calls Art.* when it draws
 if ((mode === "eval" || mode === "base") && fs.existsSync(path.join(ROOT, "rl-pretrained.js"))) load("rl-pretrained.js"); // eval: start from the shipped state
 else vm.runInContext("const RL_PRETRAINED = undefined;", ctx);
 load("rl.js");

@@ -363,6 +363,7 @@ function createApp(store, rl, payments) {
     const FILES = [
         "script.js",
         "config.js",
+        "art.js", // 敵・弾・背景・タイトルの描画（script.js / coop.js が使う）
         "scoring.js",
         "rl.js",
         "rl-pretrained.js",

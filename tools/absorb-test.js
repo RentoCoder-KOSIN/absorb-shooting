@@ -58,7 +58,7 @@ const ctx = vm.createContext(sandbox);
         if (missing.length) process.exitCode = 1;
     }
 }
-const FILES = ["scoring.js", "config.js", "rl-pretrained.js", "rl.js", "net.js", "audio.js", "ai.js", "script.js"];
+const FILES = ["scoring.js", "config.js", "art.js", "rl-pretrained.js", "rl.js", "net.js", "audio.js", "ai.js", "script.js"];
 for (const f of FILES) vm.runInContext(fs.readFileSync(fileOf(f), "utf8"), ctx, { filename: f });
 
 const t = vm.runInContext(`(function () {
